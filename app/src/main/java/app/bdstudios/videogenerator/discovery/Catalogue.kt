@@ -267,7 +267,7 @@ class MorteraCatalogue(private val http: Http) : Catalogue {
             if (!label.isNullOrBlank()) add("Key \"$label\"")
             if (!tier.isNullOrBlank()) add("Tier $tier")
         }
-        return CheckResult(true, notes.joinToString(" · "), available?.let { Rupiah.of(it) })
+        return CheckResult(true, notes.joinToString(" · "), available?.let { Points.text(it) })
     }
 }
 

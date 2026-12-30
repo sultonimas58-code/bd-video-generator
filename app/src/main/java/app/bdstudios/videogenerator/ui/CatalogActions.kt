@@ -4,7 +4,7 @@ import app.bdstudios.videogenerator.BdApp
 import app.bdstudios.videogenerator.discovery.CatalogueUnavailable
 import app.bdstudios.videogenerator.discovery.Catalogues
 import app.bdstudios.videogenerator.discovery.CheckResult
-import app.bdstudios.videogenerator.discovery.Rupiah
+import app.bdstudios.videogenerator.discovery.Points
 import app.bdstudios.videogenerator.net.ApiException
 import app.bdstudios.videogenerator.net.toProvider
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +42,7 @@ object CatalogActions {
             val credits = runCatching {
                 app.http.json(provider, key, "GET", "/credits").optJSONObject("data")?.optDouble("available_idr", Double.NaN)?.takeIf { !it.isNaN() }
             }.getOrNull()
-            if (credits != null) app.providers.recordCheck(providerId, true, entity.lastCheckNote ?: "Terhubung", Rupiah.of(credits))
+            if (credits != null) app.providers.recordCheck(providerId, true, entity.lastCheckNote ?: "Terhubung", Points.text(credits))
             CheckResult(true, "Katalog diperbarui · ${models.size} model")
         } catch (error: CatalogueUnavailable) {
             CheckResult(false, error.message ?: "Katalog otomatis tidak tersedia.")

@@ -172,7 +172,7 @@ fun HistoryScreen(app: BdApp, onOpenApi: () -> Unit) {
     cancelling?.let { job ->
         ConfirmDialog(
             title = stringResource(R.string.history_cancel),
-            text = "Tugas akan dihentikan di HP ini. Mortera Cloud tidak menyediakan pembatalan tugas video; saldo yang ditahan otomatis dilepas paling lambat 2 jam.",
+            text = "Tugas akan dihentikan di HP ini. Provider tidak menyediakan pembatalan tugas video; saldo yang ditahan otomatis dilepas paling lambat 2 jam.",
             confirm = stringResource(R.string.history_cancel),
             onDismiss = { cancelling = null },
             onConfirm = {

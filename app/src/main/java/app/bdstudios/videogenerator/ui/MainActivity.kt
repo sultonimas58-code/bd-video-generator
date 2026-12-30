@@ -156,7 +156,7 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                 }
                 composable("api") { ApiManagerScreen(app) }
                 composable("history") { HistoryScreen(app, onOpenApi = { nav.navigate("api") { launchSingleTop = true } }) }
-                composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }) }
+                composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }, onOpenApi = { nav.navigate("api") { launchSingleTop = true } }) }
             }
         }
     }

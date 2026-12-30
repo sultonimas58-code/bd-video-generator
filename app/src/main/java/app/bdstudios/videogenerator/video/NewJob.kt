@@ -6,7 +6,7 @@ import app.bdstudios.videogenerator.data.AppDatabase
 import app.bdstudios.videogenerator.data.JobEntity
 import app.bdstudios.videogenerator.data.JobFiles
 import app.bdstudios.videogenerator.discovery.ModelInfo
-import app.bdstudios.videogenerator.discovery.Rupiah
+import app.bdstudios.videogenerator.discovery.Points
 import app.bdstudios.videogenerator.data.Images
 import java.util.UUID
 
@@ -24,20 +24,23 @@ data class VideoForm(
     val referenceImages: List<Uri> = emptyList(),
 )
 
-/** A reading of the published rates, never a promise: null when the provider published none. */
+/** A reading of the published rates, in Poin Kredit. Null when the provider published none. */
 object Estimate {
     fun of(model: ModelInfo, durationSec: Int?, resolution: String?): String? {
         if (model.priceTiers.isEmpty()) return model.priceText?.let { "$it (harga tercantum)" }
         val tier = model.priceTiers.firstOrNull { tier ->
             resolution != null && tier.tier?.equals(resolution, ignoreCase = true) == true
         } ?: model.priceTiers.first()
-        val label = tier.tier?.let { "$it " } ?: ""
         val seconds = durationSec ?: model.durationDefault ?: model.durationMax
-        return if (seconds != null) {
-            "$label${Rupiah.of(tier.amount)}/dtk × $seconds dtk = ± ${Rupiah.of(tier.amount * seconds)}"
-        } else {
-            "$label${Rupiah.of(tier.amount)}/dtk"
-        }
+        return if (seconds != null) "≈ " + Points.withRupiah(tier.amount * seconds) else "≈ " + Points.text(tier.amount) + "/dtk"
+    }
+
+    /** The price of the estimate as a number of points, for comparison with the balance. */
+    fun points(model: ModelInfo, durationSec: Int?, resolution: String?): Double? {
+        if (model.priceTiers.isEmpty()) return null
+        val tier = model.priceTiers.firstOrNull { resolution != null && it.tier?.equals(resolution, ignoreCase = true) == true } ?: model.priceTiers.first()
+        val seconds = durationSec ?: model.durationDefault ?: model.durationMax ?: return null
+        return Points.of(tier.amount * seconds)
     }
 }
 

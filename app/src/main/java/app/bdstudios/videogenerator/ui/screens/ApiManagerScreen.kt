@@ -72,13 +72,12 @@ fun ApiManagerScreen(app: BdApp) {
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<ProviderEntity?>(null) }
     var busyId by remember { mutableStateOf<String?>(null) }
-    var note by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun act(provider: ProviderEntity, block: suspend () -> String) {
         scope.launch {
             busyId = provider.id
-            note = withContext(Dispatchers.IO) { block() }
+            withContext(Dispatchers.IO) { block() }
             busyId = null
         }
     }
@@ -97,19 +96,16 @@ fun ApiManagerScreen(app: BdApp) {
             BdCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(entity.name, style = MaterialTheme.typography.titleMedium, color = bd.fg)
-                            if (provider.isActive) {
-                                Spacer(Modifier.height(0.dp))
-                                Text("  ", style = MaterialTheme.typography.bodySmall)
-                                Pill(stringResource(R.string.api_active), selected = true, color = bd.green)
-                            }
-                        }
-                        Text(entity.baseUrl, style = MaterialTheme.typography.bodySmall, color = bd.fgMuted)
+                        Text("${stringResource(R.string.account_user)}: ${entity.name}", style = MaterialTheme.typography.titleMedium, color = bd.fg)
+                        Text("${stringResource(R.string.account_models)}: ${entity.modelCount} ${stringResource(R.string.account_models_unit)}", style = MaterialTheme.typography.bodySmall, color = bd.fgMuted)
                         Text(
-                            stringResource(R.string.key_masked, entity.keyHint) + " · " + adapterLabel(p.resolved.key) +
-                                " · " + stringResource(R.string.api_catalog_count, entity.modelCount),
-                            style = MaterialTheme.typography.bodySmall, color = bd.fgDim,
+                            "${stringResource(R.string.account_status)}: " + when {
+                                busyId == entity.id -> stringResource(R.string.common_loading)
+                                entity.lastCheckOk == true -> stringResource(R.string.account_active_connected)
+                                entity.lastCheckOk == false -> stringResource(R.string.account_inactive)
+                                else -> stringResource(R.string.account_unchecked)
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = if (entity.lastCheckOk == true) bd.green else bd.fgMuted,
                         )
                     }
                     when (entity.lastCheckOk) {
@@ -118,22 +114,14 @@ fun ApiManagerScreen(app: BdApp) {
                         null -> Unit
                     }
                 }
-                val status = if (busyId == entity.id) note ?: stringResource(R.string.common_loading) else note.takeIf { busyId == null } ?: entity.lastCheckNote
-                if (!status.isNullOrBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = bd.fg)
-                }
-                entity.lastCheckAt?.let {
-                    Text(stringResource(R.string.api_last_refresh, timeText(it)), style = MaterialTheme.typography.labelSmall, color = bd.fgDim)
-                }
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (busyId == entity.id) CircularProgressIndicator(Modifier.padding(12.dp).height(20.dp), strokeWidth = 2.dp, color = bd.accent)
                     BdTextButton(text = stringResource(R.string.api_test), enabled = busyId == null) {
-                        act(entity) { CatalogActions.check(app, entity.id).note }
+                        act(entity) { CatalogActions.check(app, entity.id); "" }
                     }
                     BdTextButton(text = stringResource(R.string.api_refresh), icon = Icons.Filled.Refresh, enabled = busyId == null) {
-                        act(entity) { CatalogActions.refresh(app, entity.id).note }
+                        act(entity) { CatalogActions.refresh(app, entity.id); "" }
                     }
                     if (!entity.isActive) BdTextButton(text = stringResource(R.string.api_set_active), icon = Icons.Filled.SwapHoriz) {
                         scope.launch { withContext(Dispatchers.IO) { app.providers.setActive(entity.id) } }
@@ -163,7 +151,7 @@ fun ApiManagerScreen(app: BdApp) {
             app = app,
             existing = editing,
             onDismiss = { adding = false; editing = null },
-            onSaved = { message -> adding = false; editing = null; note = message },
+            onSaved = { _ -> adding = false; editing = null },
         )
     }
     deleting?.let { provider ->
@@ -177,7 +165,6 @@ fun ApiManagerScreen(app: BdApp) {
                 deleting = null
                 scope.launch {
                     withContext(Dispatchers.IO) { app.providers.delete(provider.id) }
-                    note = null
                 }
             },
         )
@@ -187,14 +174,14 @@ fun ApiManagerScreen(app: BdApp) {
 @Composable
 private fun adapterLabel(key: String) = when (AdapterKind.of(key)) {
     AdapterKind.AUTO -> stringResource(R.string.api_adapter_auto)
-    AdapterKind.MORTERA -> "Mortera Cloud"
+    AdapterKind.MORTERA -> stringResource(R.string.api_adapter_standard)
     AdapterKind.OPENAI -> "OpenAI-compatible"
 }
 
 @Composable
 private fun ProviderDialog(app: BdApp, existing: ProviderEntity?, onDismiss: () -> Unit, onSaved: (String) -> Unit) {
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var base by remember { mutableStateOf(existing?.baseUrl ?: "https://mortera.cloud/v1") }
+    var base by remember { mutableStateOf(existing?.baseUrl ?: "") }
     var key by remember { mutableStateOf("") }
     var adapter by remember { mutableStateOf(existing?.adapter ?: AdapterKind.AUTO.key) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -203,7 +190,6 @@ private fun ProviderDialog(app: BdApp, existing: ProviderEntity?, onDismiss: () 
     val badUrl = stringResource(R.string.api_bad_url)
     val nameRequired = stringResource(R.string.api_name_required)
     val keyRequired = stringResource(R.string.api_key_required)
-    val keySaved = stringResource(R.string.api_key_saved)
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -215,15 +201,15 @@ private fun ProviderDialog(app: BdApp, existing: ProviderEntity?, onDismiss: () 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BdField(name, { name = it }, stringResource(R.string.api_name), placeholder = "Mortera Cloud")
-                        BdField(base, { base = it }, stringResource(R.string.api_base), placeholder = stringResource(R.string.api_base_hint))
+                        BdField(name, { name = it }, stringResource(R.string.api_name), placeholder = "Jack")
+                        BdField(base, { base = it }, stringResource(R.string.api_base), )
                         DropdownField(
                             label = stringResource(R.string.api_adapter),
                             options = AdapterKind.entries.map { Option(it.key, adapterLabel(it.key)) },
                             selected = adapter,
                             onSelect = { adapter = it ?: AdapterKind.AUTO.key },
                         )
-                        BdField(key, { key = it }, stringResource(R.string.api_key), secret = true, supporting = existing?.let { stringResource(R.string.api_key_keep) } ?: keySaved)
+                        BdField(key, { key = it }, stringResource(R.string.api_key), secret = true)
                         error?.let { Text(it, color = bd.danger, style = MaterialTheme.typography.bodySmall) }
                         if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp, color = bd.accent)
