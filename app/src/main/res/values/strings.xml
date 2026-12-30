@@ -206,4 +206,7 @@
     <string name="api_adapter_standard">Standar</string>
     <string name="settings_share_log">Bagikan log</string>
     <string name="settings_no_crash_log">%1$s\nTidak ada log crash.</string>
+    <string name="gen_ref_clear">Hapus semua</string>
+    <string name="gen_ref_add">Tambah gambar</string>
+    <string name="gen_ref_hint">Opsional, bisa banyak. Dipakai sebagai acuan karakter, gaya, atau suasana.</string>
 </resources>

@@ -164,7 +164,7 @@ object ModelMapper {
         val out = outputs.toSet()
         val into = inputs.toSet()
         return when {
-            "video" in out -> ModelCategory.VIDEO
+            out.any { it.equals("video", true) || it.equals("videos", true) || it.equals("movie", true) || it.equals("clip", true) } -> ModelCategory.VIDEO
             "image" in out && "text" in out -> ModelCategory.MULTIMODAL
             "image" in out -> ModelCategory.IMAGE
             "audio" in out && "text" !in out -> if ("text" in into || "input" in into) ModelCategory.TTS else ModelCategory.AUDIO

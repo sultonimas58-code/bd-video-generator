@@ -24,7 +24,7 @@ API key dienkripsi AES-256-GCM dengan kunci yang dibuat di Android Keystore dan 
 
 ## Instalasi
 
-1. Unduh `apk/BD-Video-Generator-1.0.2-debug.apk` atau `apk/BD-Video-Generator-1.0.2-release.apk` ke HP.
+1. Unduh `apk/BD-Video-Generator-1.0.3-debug.apk` atau `apk/BD-Video-Generator-1.0.3-release.apk` ke HP.
 2. Izinkan "Instal aplikasi tidak dikenal" untuk file manager/browser Anda, lalu buka APK dan pilih Instal.
 3. Saat pertama dibuka, izinkan notifikasi bila diminta (dipakai saat video selesai).
 4. Buka tab **API**, ketuk **Tambah provider**, isi:
@@ -56,7 +56,7 @@ Untuk rilis ke toko, buat keystore sendiri dan ubah `signingConfigs.release` di 
 keytool -genkeypair -v -keystore bd-release.jks -alias bd -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-Versi saat ini: `1.0.2` (versionCode 10000).
+Versi saat ini: `1.0.3` (versionCode 10000).
 
 ## Struktur proyek
 

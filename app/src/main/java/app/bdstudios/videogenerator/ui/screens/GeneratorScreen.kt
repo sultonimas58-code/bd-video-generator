@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -66,6 +67,7 @@ import app.bdstudios.videogenerator.ui.BdHeader
 import app.bdstudios.videogenerator.ui.BdTextButton
 import app.bdstudios.videogenerator.ui.DropdownField
 import app.bdstudios.videogenerator.ui.Option
+import app.bdstudios.videogenerator.ui.Pill
 import app.bdstudios.videogenerator.ui.PlayGlyph
 import app.bdstudios.videogenerator.ui.SectionTitle
 import app.bdstudios.videogenerator.ui.durationText
@@ -87,23 +89,31 @@ private enum class Mode(val label: Int) {
     T2I(R.string.gen_tab_t2i),
 }
 
+private const val MAX_REFS = 30
 private val DURATIONS = listOf(10, 15, 20, 30)
 private val RESOLUTIONS = listOf("480p", "720p", "1080p")
+private val DEFAULT_RATIOS = listOf("9:16", "16:9", "1:1", "3:4", "4:3", "21:9")
 
-/** The durations this model accepts, from the 10/15/20/30 list. Empty when the model sets none. */
+/** The model's own ratios first, then the common ones it did not list. */
+private fun ratiosFor(info: ModelInfo): List<String> = (info.ratios + DEFAULT_RATIOS).map { it.trim() }.filter { ':' in it }.distinct()
+
+/** The durations this model accepts, from the 10/15/20/30 list; all four when it sets none. */
 private fun durationsFor(info: ModelInfo): List<Int> = when {
-    info.durations.isNotEmpty() -> info.durations.filter { it in DURATIONS }
+    info.durations.isNotEmpty() -> info.durations.filter { it in DURATIONS }.ifEmpty { DURATIONS }
     info.durationMax != null -> {
         val min = info.durationMin ?: 1
-        DURATIONS.filter { it in min..info.durationMax }
+        DURATIONS.filter { it in min..info.durationMax }.ifEmpty { DURATIONS }
     }
-    else -> emptyList()
+    else -> DURATIONS
 }
 
-private fun resolutionsFor(info: ModelInfo): List<String> =
-    if (info.resolutions.isEmpty()) RESOLUTIONS else RESOLUTIONS.filter { r -> info.resolutions.any { it.equals(r, ignoreCase = true) } }.ifEmpty { info.resolutions.filter { 'x' !in it } }
+private fun resolutionsFor(info: ModelInfo): List<String> {
+    val own = info.resolutions.filter { 'x' !in it }
+    if (own.isEmpty()) return RESOLUTIONS
+    return (RESOLUTIONS.filter { r -> own.any { it.equals(r, ignoreCase = true) } } + own).distinct()
+}
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, onOpenApi: () -> Unit, onOpenHistory: () -> Unit) {
     val providers by app.providers.providers().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -149,10 +159,12 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
     var ratio by remember(info?.let { "${it.providerId}/${it.id}" }) { mutableStateOf<String?>(null) }
     var resolution by remember(info?.let { "${it.providerId}/${it.id}" }) { mutableStateOf(info?.let { resolutionsFor(it).firstOrNull() }) }
     var start by remember(info?.let { "${it.providerId}/${it.id}" }) { mutableStateOf<Uri?>(null) }
+    var refs by remember(info?.let { "${it.providerId}/${it.id}" }) { mutableStateOf<List<Uri>>(emptyList()) }
     var previewId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     val pickStart = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) start = uri }
+    val pickRefs = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_REFS)) { uris -> if (uris.isNotEmpty()) refs = (refs + uris).distinct().take(MAX_REFS) }
     val canSubmit = provider?.resolved == AdapterKind.MORTERA && (mode == Mode.T2V || mode == Mode.I2V) && info != null
     val needsImage = mode == Mode.I2V
 
@@ -160,15 +172,21 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
             item { BdHeader(title = stringResource(R.string.gen_title), subtitle = "AI Cinematic Studio") }
             item {
-                PrimaryTabRow(
+                androidx.compose.material3.ScrollableTabRow(
                     selectedTabIndex = mode.ordinal,
                     containerColor = bd.page,
                     contentColor = bd.fg,
-                    indicator = { TabRowDefaults.PrimaryIndicator(modifier = Modifier, color = bd.accent) },
+                    edgePadding = 8.dp,
                     divider = {},
                 ) {
                     Mode.entries.forEach { m ->
-                        Tab(selected = mode == m, onClick = { mode = m; modelId = null; previewId = null }, text = { Text(stringResource(m.label), maxLines = 1) }, selectedContentColor = bd.fg, unselectedContentColor = bd.fgDim)
+                        Tab(
+                            selected = mode == m,
+                            onClick = { mode = m; modelId = null; previewId = null },
+                            text = { Text(stringResource(m.label), maxLines = 1, softWrap = false) },
+                            selectedContentColor = bd.fg,
+                            unselectedContentColor = bd.fgDim,
+                        )
                     }
                 }
             }
@@ -185,7 +203,7 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     DropdownField(
-                        label = stringResource(R.string.gen_model),
+                        label = "",
                         options = tabModels.map { Option(it.id, it.name) },
                         selected = info?.id,
                         onSelect = { modelId = it; previewId = null },
@@ -198,82 +216,92 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                     }
 
                     // Prompt: no length limit.
-                    Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bd.panel).padding(4.dp),
-                    ) {
-                        BdField(prompt, { prompt = it }, stringResource(R.string.gen_prompt), placeholder = stringResource(R.string.gen_prompt_hint), singleLine = false, minLines = 5)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bd.panel).padding(4.dp)) {
+                        BdField(prompt, { prompt = it }, stringResource(R.string.gen_prompt), placeholder = stringResource(R.string.gen_prompt_hint), singleLine = false, minLines = 6)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${prompt.length} ${stringResource(R.string.gen_chars)}", color = bd.fgDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        if (info != null && Estimate.of(info, duration, resolution) != null) Text("≈ " + Estimate.of(info, duration, resolution)!!.removePrefix("≈ "), color = bd.fgMuted, style = MaterialTheme.typography.labelSmall)
-                    }
+                    Text("${prompt.length} ${stringResource(R.string.gen_chars)}", color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
 
-                    if (needsImage && info != null) {
+                    if (canSubmit) {
                         BdCard {
-                            SectionTitle(stringResource(R.string.gen_start_image))
+                            if (needsImage) {
+                                SectionTitle(stringResource(R.string.gen_start_image))
+                                Spacer(Modifier.height(8.dp))
+                                if (start == null) {
+                                    Box(
+                                        modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)).background(bd.field).clickable {
+                                            pickStart.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = stringResource(R.string.gen_start_image_pick), tint = bd.accent) }
+                                } else {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        AsyncImage(start, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)))
+                                        Spacer(Modifier.width(8.dp))
+                                        BdTextButton(text = stringResource(R.string.gen_start_image_remove), icon = Icons.Filled.Close, onClick = { start = null })
+                                    }
+                                }
+                                Spacer(Modifier.height(14.dp))
+                            }
+                            SectionTitle("${stringResource(R.string.gen_reference)} · ${refs.size}/$MAX_REFS") {
+                                if (refs.isNotEmpty()) BdTextButton(text = stringResource(R.string.gen_ref_clear), enabled = !busy, onClick = { refs = emptyList() })
+                            }
                             Spacer(Modifier.height(8.dp))
-                            if (start == null) {
-                                Box(
-                                    modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)).background(bd.field).clickable {
-                                        pickStart.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                    },
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = stringResource(R.string.gen_start_image_pick), tint = bd.accent) }
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    AsyncImage(start, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)))
-                                    Spacer(Modifier.width(8.dp))
-                                    BdTextButton(text = stringResource(R.string.gen_start_image_remove), icon = Icons.Filled.Close, onClick = { start = null })
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                refs.forEachIndexed { index, uri ->
+                                    Box {
+                                        AsyncImage(uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)))
+                                        Box(
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(RoundedCornerShape(50)).background(bd.page.copy(alpha = 0.75f)).clickable { refs = refs.filterIndexed { i, _ -> i != index } },
+                                            contentAlignment = Alignment.Center,
+                                        ) { Icon(Icons.Filled.Close, contentDescription = null, tint = bd.fg, modifier = Modifier.size(14.dp)) }
+                                    }
+                                }
+                                if (refs.size < MAX_REFS) {
+                                    Box(
+                                        modifier = Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)).background(bd.field).clickable {
+                                            pickRefs.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = stringResource(R.string.gen_ref_add), tint = bd.accent) }
                                 }
                             }
+                            Spacer(Modifier.height(6.dp))
+                            Text(stringResource(R.string.gen_ref_hint), color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
                         }
-                    }
 
-                    if (info != null) {
                         BdCard {
-                            val durations = durationsFor(info)
-                            if (durations.isNotEmpty()) {
-                                SectionTitle(stringResource(R.string.gen_duration))
-                                Spacer(Modifier.height(8.dp))
-                                DropdownField(
-                                    label = stringResource(R.string.gen_duration),
-                                    options = durations.map { Option(it.toString(), "$it s") },
-                                    selected = (duration ?: durations.first()).toString(),
-                                    onSelect = { duration = it?.toIntOrNull() },
-                                )
-                                Spacer(Modifier.height(12.dp))
+                            SectionTitle(stringResource(R.string.gen_duration))
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                durationsFor(info).forEach { seconds ->
+                                    Pill("${seconds}s", selected = duration == seconds, onClick = { duration = seconds })
+                                }
                             }
+                            Spacer(Modifier.height(14.dp))
                             SectionTitle(stringResource(R.string.gen_ratio))
                             Spacer(Modifier.height(8.dp))
-                            DropdownField(
-                                label = stringResource(R.string.gen_ratio),
-                                options = listOf(Option("", stringResource(R.string.gen_auto))) + info.ratios.map { Option(it, ratioLabel(it)) },
-                                selected = ratio ?: "",
-                                onSelect = { ratio = it?.takeIf { v -> v.isNotEmpty() } },
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            val resolutions = resolutionsFor(info)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill(stringResource(R.string.gen_auto), selected = ratio == null, onClick = { ratio = null })
+                                ratiosFor(info).forEach { r ->
+                                    Pill(r, selected = ratio == r, onClick = { ratio = r })
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
                             SectionTitle(stringResource(R.string.gen_resolution))
                             Spacer(Modifier.height(8.dp))
-                            DropdownField(
-                                label = stringResource(R.string.gen_resolution),
-                                options = resolutions.map { Option(it, it) },
-                                selected = resolution ?: resolutions.firstOrNull(),
-                                onSelect = { resolution = it },
-                            )
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                resolutionsFor(info).forEach { r ->
+                                    Pill(r, selected = resolution == r, onClick = { resolution = r })
+                                }
+                            }
                         }
                         BdCard {
                             SectionTitle(stringResource(R.string.gen_estimate))
                             Spacer(Modifier.height(6.dp))
                             Text(Estimate.of(info, duration, resolution) ?: stringResource(R.string.model_price_none), color = bd.fg, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                         }
-                        if (!canSubmit) {
-                            Text(
-                                if (mode == Mode.V2V || mode == Mode.T2I) stringResource(R.string.gen_mode_unsupported) else stringResource(R.string.gen_not_video_adapter),
-                                color = bd.warn,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
+                    } else if (mode == Mode.V2V || mode == Mode.T2I) {
+                        BdCard { Text(stringResource(R.string.gen_mode_unsupported), color = bd.warn, style = MaterialTheme.typography.bodySmall) }
                     }
 
                     BdButton(
@@ -282,32 +310,25 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                         enabled = canSubmit && !busy && prompt.isNotBlank() && (!needsImage || start != null),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        val p = provider!!
-                        val m = info!!
-                        val d = duration
-                        val r = ratio
-                        val res = resolution
-                        val s = start
-                        scope.launch {
-                            busy = true
-                            val id = withContext(Dispatchers.IO) {
-                                JobLauncher(app, app.database, app.files).submit(
-                                    p.id,
-                                    p.name,
-                                    m,
-                                    VideoForm(
-                                        prompt = prompt,
-                                        durationSec = d.takeIf { Cap.DURATION in m.caps },
-                                        resolution = res.takeIf { Cap.RESOLUTION in m.caps },
-                                        aspectRatio = r.takeIf { Cap.ASPECT_RATIO in m.caps },
-                                        startImage = s.takeIf { Cap.START_IMAGE in m.caps || Cap.IMAGE_TO_VIDEO in m.caps },
-                                    ),
+                        val p = provider
+                        val m = info
+                        if (p != null && m != null) {
+                            scope.launch {
+                                busy = true
+                                val form = VideoForm(
+                                    prompt = prompt,
+                                    durationSec = duration,
+                                    resolution = resolution,
+                                    aspectRatio = ratio,
+                                    startImage = start,
+                                    referenceImages = refs,
                                 )
+                                val id = withContext(Dispatchers.IO) { JobLauncher(app, app.database, app.files).submit(p.id, p.name, m, form) }
+                                previewId = id
+                                busy = false
+                                val result = snackbar.showSnackbar(app.getString(R.string.gen_queued), actionLabel = app.getString(R.string.nav_history), withDismissAction = true)
+                                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) onOpenHistory()
                             }
-                            previewId = id
-                            busy = false
-                            val result = snackbar.showSnackbar(app.getString(R.string.gen_queued), actionLabel = app.getString(R.string.nav_history), withDismissAction = true)
-                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) onOpenHistory()
                         }
                     }
 
