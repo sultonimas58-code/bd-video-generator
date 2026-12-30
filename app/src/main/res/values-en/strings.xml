@@ -203,4 +203,6 @@
     <string name="account_inactive">Inactive</string>
     <string name="account_unchecked">Not checked</string>
     <string name="api_adapter_standard">Standard</string>
+    <string name="settings_share_log">Share log</string>
+    <string name="settings_no_crash_log">%1$s\nNo crash log.</string>
 </resources>

@@ -204,4 +204,6 @@
     <string name="account_inactive">Tidak aktif</string>
     <string name="account_unchecked">Belum diperiksa</string>
     <string name="api_adapter_standard">Standar</string>
+    <string name="settings_share_log">Bagikan log</string>
+    <string name="settings_no_crash_log">%1$s\nTidak ada log crash.</string>
 </resources>

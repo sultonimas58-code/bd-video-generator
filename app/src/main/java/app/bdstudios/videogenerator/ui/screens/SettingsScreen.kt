@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.bdstudios.videogenerator.BdApp
+import app.bdstudios.videogenerator.CrashLog
 import app.bdstudios.videogenerator.BuildConfig
 import app.bdstudios.videogenerator.R
 import app.bdstudios.videogenerator.data.ThemeMode
@@ -172,6 +173,17 @@ fun SettingsScreen(app: BdApp, onBack: () -> Unit, onOpenApi: () -> Unit) {
                     AboutRow(stringResource(R.string.settings_studio_label), "BD Studios Blitar")
                     AboutRow(stringResource(R.string.settings_version_label), BuildConfig.VERSION_NAME)
                     AboutRow(stringResource(R.string.settings_engine_label), BuildConfig.VERSION_NAME)
+                    Spacer(Modifier.height(6.dp))
+                    val noCrashLog = stringResource(R.string.settings_no_crash_log, BuildConfig.VERSION_NAME)
+                    BdTextButton(text = stringResource(R.string.settings_share_log)) {
+                        val log = CrashLog.read() ?: noCrashLog
+                        val dir = java.io.File(context.cacheDir, "log").apply { mkdirs() }
+                        val f = java.io.File(dir, "bd-video-generator-log.txt").apply { writeText(log) }
+                        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
+                        context.startActivity(
+                            Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), context.getString(R.string.settings_share_log)),
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Surface(shape = RoundedCornerShape(50), color = bd.raised, contentColor = bd.fgMuted) {
                         Text(

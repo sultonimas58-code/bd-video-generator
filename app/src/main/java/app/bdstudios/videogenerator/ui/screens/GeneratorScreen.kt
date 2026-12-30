@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +37,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ import app.bdstudios.videogenerator.discovery.ModelCategory
 import app.bdstudios.videogenerator.discovery.ModelInfo
 import app.bdstudios.videogenerator.net.AdapterKind
 import app.bdstudios.videogenerator.ui.BdButton
+import app.bdstudios.videogenerator.ui.CatalogActions
 import app.bdstudios.videogenerator.ui.BdCard
 import app.bdstudios.videogenerator.ui.BdField
 import app.bdstudios.videogenerator.ui.BdHeader
@@ -121,7 +124,19 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
         )
     }
     var mode by remember {
-        mutableStateOf(byMode.entries.firstOrNull { list -> list.value.any { it.id == initialModel } }?.key ?: Mode.entries.first { byMode[it]!!.isNotEmpty() })
+        mutableStateOf(
+            byMode.entries.firstOrNull { list -> list.value.any { it.id == initialModel } }?.key
+                ?: Mode.entries.firstOrNull { byMode[it].orEmpty().isNotEmpty() }
+                ?: Mode.T2V,
+        )
+    }
+    // A stored provider whose catalogue never made it to the phone is read again once.
+    val catalogueEmpty = models.isEmpty()
+    val scopeEarly = rememberCoroutineScope()
+    LaunchedEffect(catalogueEmpty, provider?.id, provider?.modelCount) {
+        if (catalogueEmpty && provider != null && (provider.modelCount ?: 0) > 0) {
+            withContext(Dispatchers.IO) { CatalogActions.refresh(app, provider.id) }
+        }
     }
     val tabModels = byMode[mode].orEmpty()
     var modelId by remember { mutableStateOf<String?>(null) }
@@ -177,6 +192,9 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                     )
                     if (info == null) {
                         Text(stringResource(R.string.gen_tab_empty), color = bd.fgMuted, style = MaterialTheme.typography.bodySmall)
+                        BdTextButton(text = stringResource(R.string.api_refresh), icon = Icons.Filled.Refresh) {
+                            scopeEarly.launch { withContext(Dispatchers.IO) { provider?.let { CatalogActions.refresh(app, it.id) } } }
+                        }
                     }
 
                     // Prompt: no length limit.

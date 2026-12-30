@@ -44,6 +44,7 @@ open class BdApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         // A task that was under way when the app was closed carries on.
         appScope.launch {
             runCatching {
