@@ -1,0 +1,85 @@
+:root {
+  --ifm-color-primary: #0a6c78;
+  --ifm-color-primary-dark: #09616c;
+  --ifm-color-primary-darker: #085c66;
+  --ifm-color-primary-darkest: #074c54;
+  --ifm-color-primary-light: #0b7784;
+  --ifm-color-primary-lighter: #0c7c8a;
+  --ifm-color-primary-lightest: #10a0af;
+  --ifm-code-font-size: 95%;
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #46c2ce;
+  --ifm-color-primary-dark: #2ea8b5;
+  --ifm-color-primary-darker: #299ca8;
+  --ifm-color-primary-darkest: #21808a;
+  --ifm-color-primary-light: #62ccd6;
+  --ifm-color-primary-lighter: #74d2db;
+  --ifm-color-primary-lightest: #a2e3e9;
+}
+
+.homeCards {
+  margin-top: 2rem;
+  margin-bottom: 1rem;
+}
+
+.homeCards .col {
+  margin-bottom: 1rem;
+}
+
+.markdown table {
+  display: table;
+  width: 100%;
+}
+
+.markdown th {
+  white-space: nowrap;
+}
+
+@media (max-width: 996px) {
+  .markdown table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+.homeCard {
+  display: block;
+  height: 100%;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  color: inherit;
+  transition:
+    border-color 200ms ease,
+    transform 200ms ease;
+}
+
+.homeCard:hover {
+  border-color: var(--ifm-color-primary);
+  color: inherit;
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+
+.homeCardTitle {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  color: var(--ifm-color-primary);
+}
+
+.homeCardBody {
+  margin-bottom: 0;
+  font-size: 0.9375rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .homeCard {
+    transition: none;
+  }
+
+  .homeCard:hover {
+    transform: none;
+  }
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BD Studios page colour; Compose draws everything else. -->
+    <style name="Theme.BDVideoGenerator" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bd_page</item>
+        <item name="android:statusBarColor">@color/bd_page</item>
+        <item name="android:navigationBarColor">@color/bd_page</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.BDVideoGenerator.Light" parent="Theme.BDVideoGenerator">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

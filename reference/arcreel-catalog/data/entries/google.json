@@ -1,0 +1,1712 @@
+[
+  {
+    "maker": "google",
+    "name": "gemini-3-pro-image",
+    "media_type": "image",
+    "display_name": "Gemini 3 Pro Image",
+    "release_date": "2026-05-28",
+    "facts": {
+      "text_to_image": true,
+      "image_to_image": true,
+      "resolutions": [
+        "1K",
+        "2K",
+        "4K"
+      ],
+      "max_reference_images": 14
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_images",
+          "dims": [
+            "resolution"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "1K"
+              },
+              "price": 0.134
+            },
+            {
+              "when": {
+                "resolution": "2K"
+              },
+              "price": 0.134
+            },
+            {
+              "when": {
+                "resolution": "4K"
+              },
+              "price": 0.24
+            }
+          ],
+          "defaults": {
+            "resolution": "1K"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.1-flash-image",
+    "media_type": "image",
+    "display_name": "Gemini 3.1 Flash Image",
+    "release_date": "2026-05-28",
+    "successor": "google/gemini-nano-banana-3",
+    "facts": {
+      "text_to_image": true,
+      "image_to_image": true,
+      "resolutions": [
+        "1K",
+        "2K",
+        "4K"
+      ],
+      "max_reference_images": 14
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_images",
+          "dims": [
+            "resolution"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "512PX"
+              },
+              "price": 0.045
+            },
+            {
+              "when": {
+                "resolution": "1K"
+              },
+              "price": 0.067
+            },
+            {
+              "when": {
+                "resolution": "2K"
+              },
+              "price": 0.101
+            },
+            {
+              "when": {
+                "resolution": "4K"
+              },
+              "price": 0.151
+            }
+          ],
+          "defaults": {
+            "resolution": "1K"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-nano-banana-2.1",
+    "media_type": "image",
+    "display_name": "Gemini Nano Banana 2.1",
+    "release_date": "2026-10-06",
+    "facts": {
+      "text_to_image": true,
+      "image_to_image": true,
+      "resolutions": [
+        "1K",
+        "2K",
+        "4K"
+      ],
+      "max_reference_images": 14
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_images",
+          "dims": [
+            "resolution"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "1K"
+              },
+              "price": 0.0336
+            },
+            {
+              "when": {
+                "resolution": "2K"
+              },
+              "price": 0.0504
+            },
+            {
+              "when": {
+                "resolution": "4K"
+              },
+              "price": 0.113
+            }
+          ],
+          "defaults": {
+            "resolution": "1K"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.1-flash-lite-image",
+    "media_type": "image",
+    "display_name": "Gemini 3.1 Flash-Lite Image",
+    "facts": {
+      "text_to_image": true,
+      "image_to_image": true,
+      "resolutions": [
+        "1K"
+      ],
+      "max_reference_images": 14
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_images",
+          "dims": [
+            "resolution"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "1K"
+              },
+              "price": 0.0336
+            }
+          ],
+          "defaults": {
+            "resolution": "1K"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "veo-3.1-generate-preview",
+    "media_type": "video",
+    "display_name": "Veo 3.1",
+    "shutdown_date": "2026-10-22",
+    "successor": "google/gemini-omni-1.2-flash",
+    "facts": {
+      "durations": [
+        4,
+        6,
+        8
+      ],
+      "resolutions": [
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "duration_constraints": {
+        "by_resolution": {
+          "1080p": [
+            8
+          ],
+          "4k": [
+            8
+          ]
+        },
+        "with_reference_images": [
+          8
+        ]
+      },
+      "max_reference_images": 3,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_seconds",
+          "dims": [
+            "resolution",
+            "audio"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": true
+              },
+              "price": 0.4
+            },
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": false
+              },
+              "price": 0.2
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": true
+              },
+              "price": 0.4
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": false
+              },
+              "price": 0.2
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": true
+              },
+              "price": 0.6
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": false
+              },
+              "price": 0.4
+            }
+          ],
+          "defaults": {
+            "resolution": "720p",
+            "audio": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "veo-3.1-fast-generate-preview",
+    "media_type": "video",
+    "display_name": "Veo 3.1 Fast",
+    "shutdown_date": "2026-10-22",
+    "successor": "google/gemini-omni-1.2-flash",
+    "facts": {
+      "durations": [
+        4,
+        6,
+        8
+      ],
+      "resolutions": [
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "duration_constraints": {
+        "by_resolution": {
+          "1080p": [
+            8
+          ],
+          "4k": [
+            8
+          ]
+        },
+        "with_reference_images": [
+          8
+        ]
+      },
+      "max_reference_images": 3,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_seconds",
+          "dims": [
+            "resolution",
+            "audio"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": true
+              },
+              "price": 0.1
+            },
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": false
+              },
+              "price": 0.08
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": true
+              },
+              "price": 0.12
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": false
+              },
+              "price": 0.1
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": true
+              },
+              "price": 0.3
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": false
+              },
+              "price": 0.25
+            }
+          ],
+          "defaults": {
+            "resolution": "720p",
+            "audio": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "veo-3.1-lite-generate-preview",
+    "media_type": "video",
+    "display_name": "Veo 3.1 Lite",
+    "shutdown_date": "2026-10-22",
+    "successor": "google/gemini-omni-1.2-flash",
+    "facts": {
+      "durations": [
+        4,
+        6,
+        8
+      ],
+      "resolutions": [
+        "720p",
+        "1080p"
+      ],
+      "duration_constraints": {
+        "by_resolution": {
+          "1080p": [
+            8
+          ]
+        },
+        "with_reference_images": [
+          8
+        ]
+      },
+      "max_reference_images": 0,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_seconds",
+          "dims": [
+            "resolution",
+            "audio"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": true
+              },
+              "price": 0.05
+            },
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": false
+              },
+              "price": 0.03
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": true
+              },
+              "price": 0.08
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": false
+              },
+              "price": 0.05
+            }
+          ],
+          "defaults": {
+            "resolution": "720p",
+            "audio": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "veo-3.1-lite-generate-001",
+    "media_type": "video",
+    "display_name": "Veo 3.1 Lite",
+    "release_date": "2026-04-02",
+    "facts": {
+      "durations": [
+        4,
+        6,
+        8
+      ],
+      "resolutions": [
+        "720p",
+        "1080p"
+      ],
+      "duration_constraints": {
+        "by_resolution": {
+          "1080p": [
+            8
+          ]
+        },
+        "with_reference_images": [
+          8
+        ]
+      },
+      "max_reference_images": 0,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_seconds",
+          "dims": [
+            "resolution",
+            "audio"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": true
+              },
+              "price": 0.05
+            },
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": false
+              },
+              "price": 0.03
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": true
+              },
+              "price": 0.08
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": false
+              },
+              "price": 0.05
+            }
+          ],
+          "defaults": {
+            "resolution": "720p",
+            "audio": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "veo-3.1-generate-001",
+    "media_type": "video",
+    "display_name": "Veo 3.1",
+    "release_date": "2025-11-17",
+    "successor": "google/gemini-omni-1.2-flash",
+    "facts": {
+      "durations": [
+        4,
+        6,
+        8
+      ],
+      "resolutions": [
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "duration_constraints": {
+        "by_resolution": {
+          "1080p": [
+            8
+          ],
+          "4k": [
+            8
+          ]
+        },
+        "with_reference_images": [
+          8
+        ]
+      },
+      "max_reference_images": 3,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_seconds",
+          "dims": [
+            "resolution",
+            "audio"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": true
+              },
+              "price": 0.4
+            },
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": false
+              },
+              "price": 0.2
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": true
+              },
+              "price": 0.4
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": false
+              },
+              "price": 0.2
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": true
+              },
+              "price": 0.6
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": false
+              },
+              "price": 0.4
+            }
+          ],
+          "defaults": {
+            "resolution": "720p",
+            "audio": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "veo-3.1-fast-generate-001",
+    "media_type": "video",
+    "display_name": "Veo 3.1 Fast",
+    "release_date": "2025-11-17",
+    "successor": "google/gemini-omni-1.2-flash",
+    "facts": {
+      "durations": [
+        4,
+        6,
+        8
+      ],
+      "resolutions": [
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "duration_constraints": {
+        "by_resolution": {
+          "1080p": [
+            8
+          ],
+          "4k": [
+            8
+          ]
+        },
+        "with_reference_images": [
+          8
+        ]
+      },
+      "max_reference_images": 3,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_seconds",
+          "dims": [
+            "resolution",
+            "audio"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": true
+              },
+              "price": 0.1
+            },
+            {
+              "when": {
+                "resolution": "720p",
+                "audio": false
+              },
+              "price": 0.08
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": true
+              },
+              "price": 0.12
+            },
+            {
+              "when": {
+                "resolution": "1080p",
+                "audio": false
+              },
+              "price": 0.1
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": true
+              },
+              "price": 0.3
+            },
+            {
+              "when": {
+                "resolution": "4k",
+                "audio": false
+              },
+              "price": 0.25
+            }
+          ],
+          "defaults": {
+            "resolution": "720p",
+            "audio": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-omni-1.2-flash",
+    "media_type": "video",
+    "display_name": "Gemini Omni 1.2 Flash",
+    "release_date": "2026-11-05",
+    "facts": {
+      "durations": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "resolutions": [
+        "360p",
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "duration_constraints": {
+        "with_end_frame": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      },
+      "max_reference_images": 6,
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "video_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 12.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-omni-1.1-flash",
+    "aliases": ["gemini-omni-1.1-flash-preview"],
+    "media_type": "video",
+    "display_name": "Gemini Omni 1.1 Flash",
+    "shutdown_date": "2027-01-28",
+    "release_date": "2026-08-27",
+    "facts": {
+      "durations": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "resolutions": [
+        "360p",
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "text_to_video": true,
+      "first_frame": true,
+      "last_frame": true,
+      "reference_audio": false
+    },
+    "successor": "google/gemini-omni-1.2-flash",
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "video_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 17.5
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.8-flash-tts",
+    "media_type": "audio",
+    "display_name": "Gemini 3.8 Flash TTS",
+    "release_date": "2026-09-22",
+    "facts": {},
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.5
+            }
+          ]
+        },
+        {
+          "meter": "audio_output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 9.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.8-flash-lite-tts",
+    "media_type": "audio",
+    "display_name": "Gemini 3.8 Flash-Lite TTS",
+    "release_date": "2026-09-22",
+    "facts": {},
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.5
+            }
+          ]
+        },
+        {
+          "meter": "audio_output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 6.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-flash",
+    "media_type": "text",
+    "display_name": "Gemini 2.5 Flash",
+    "context_length": 1048576,
+    "release_date": "2025-06-17",
+    "shutdown_date": "2026-12-01",
+    "successor": "google/gemini-3.5-flash-lite",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.3
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.03
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 2.5
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 1.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-flash-lite",
+    "media_type": "text",
+    "display_name": "Gemini 2.5 Flash-Lite",
+    "context_length": 1048576,
+    "release_date": "2025-07-22",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.1
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.01
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.4
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.3
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-pro",
+    "media_type": "text",
+    "display_name": "Gemini 2.5 Pro",
+    "context_length": 1048576,
+    "release_date": "2025-06-17",
+    "shutdown_date": "2026-12-01",
+    "successor": "google/gemini-3.8-flash",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [
+            "context_tier"
+          ],
+          "rows": [
+            {
+              "when": {
+                "context_tier": 0
+              },
+              "price": 1.25
+            },
+            {
+              "when": {
+                "context_tier": 200000
+              },
+              "price": 2.5
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [
+            "context_tier"
+          ],
+          "rows": [
+            {
+              "when": {
+                "context_tier": 0
+              },
+              "price": 0.125
+            },
+            {
+              "when": {
+                "context_tier": 200000
+              },
+              "price": 0.25
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [
+            "context_tier"
+          ],
+          "rows": [
+            {
+              "when": {
+                "context_tier": 0
+              },
+              "price": 10.0
+            },
+            {
+              "when": {
+                "context_tier": 200000
+              },
+              "price": 15.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.7-flash",
+    "media_type": "text",
+    "display_name": "Gemini 3.7 Flash",
+    "context_length": 1048576,
+    "release_date": "2026-08-13",
+    "shutdown_date": "2027-01-28",
+    "successor": "google/gemini-3.8-flash",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.75
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.075
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 3.75
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.75
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.5-flash-lite",
+    "media_type": "text",
+    "display_name": "Gemini 3.5 Flash Lite",
+    "context_length": 1048576,
+    "release_date": "2026-07-21",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.3
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.03
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 2.5
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.8-flash",
+    "media_type": "text",
+    "display_name": "Gemini 3.8 Flash",
+    "context_length": 1048576,
+    "release_date": "2026-09-02",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.75
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.075
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 3.75
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.75
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3.6-flash",
+    "media_type": "text",
+    "display_name": "Gemini 3.6 Flash",
+    "context_length": 1048576,
+    "release_date": "2026-07-21",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.75
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.075
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 3.75
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.75
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-3-flash-preview",
+    "media_type": "text",
+    "display_name": "Gemini 3 Flash Preview",
+    "aliases": [
+      "gemini-3-flash"
+    ],
+    "context_length": 1048576,
+    "release_date": "2025-12-17",
+    "successor": "google/gemini-3.6-flash",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.5
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.05
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 3.0
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 1.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-flash-image",
+    "media_type": "image",
+    "display_name": "Gemini 2.5 Flash Image",
+    "release_date": "2025-10-02",
+    "shutdown_date": "2027-03-15",
+    "successor": "google/gemini-3.1-flash-lite-image",
+    "facts": {
+      "text_to_image": true,
+      "image_to_image": true,
+      "resolutions": [
+        "1K"
+      ],
+      "max_reference_images": 3
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_images",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.039
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-flash-tts",
+    "media_type": "audio",
+    "display_name": "Gemini 2.5 Flash TTS",
+    "facts": {},
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.5
+            }
+          ]
+        },
+        {
+          "meter": "audio_output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 10
+            }
+          ]
+        }
+      ]
+    },
+    "release_date": "2025-09-30"
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-pro-tts",
+    "media_type": "audio",
+    "display_name": "Gemini 2.5 Pro TTS",
+    "facts": {},
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 1
+            }
+          ]
+        },
+        {
+          "meter": "audio_output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 20
+            }
+          ]
+        }
+      ]
+    },
+    "release_date": "2025-09-30"
+  },
+  {
+    "maker": "google",
+    "name": "gemini-2.5-flash-lite-preview-tts",
+    "media_type": "audio",
+    "display_name": "Gemini 2.5 Flash-Lite Preview TTS",
+    "facts": {},
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.5
+            }
+          ]
+        },
+        {
+          "meter": "audio_output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 10
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-4-argon",
+    "media_type": "text",
+    "display_name": "Gemini 4 Argon",
+    "context_length": 1048576,
+    "release_date": "2026-10-13",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 4.0
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.2
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 20.0
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 4.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-4-carbon",
+    "media_type": "text",
+    "display_name": "Gemini 4 Carbon",
+    "context_length": 1048576,
+    "release_date": "2026-11-10",
+    "facts": {
+      "image_input": true,
+      "structured_output": true,
+      "max_output_tokens": 65536
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "uncached_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 4.0
+            }
+          ]
+        },
+        {
+          "meter": "cache_read_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 0.2
+            }
+          ]
+        },
+        {
+          "meter": "output_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 20.0
+            }
+          ]
+        },
+        {
+          "meter": "audio_input_tokens",
+          "dims": [],
+          "rows": [
+            {
+              "when": {},
+              "price": 4.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "maker": "google",
+    "name": "gemini-nano-banana-3",
+    "media_type": "image",
+    "display_name": "Gemini Nano Banana 3",
+    "release_date": "2026-12-08",
+    "facts": {
+      "text_to_image": true,
+      "image_to_image": true,
+      "resolutions": [
+        "1K",
+        "2K",
+        "4K",
+        "8K"
+      ],
+      "max_reference_images": 14
+    },
+    "price": {
+      "currency": "USD",
+      "meters": [
+        {
+          "meter": "output_images",
+          "dims": [
+            "resolution"
+          ],
+          "rows": [
+            {
+              "when": {
+                "resolution": "1K"
+              },
+              "price": 0.0336
+            },
+            {
+              "when": {
+                "resolution": "2K"
+              },
+              "price": 0.0504
+            },
+            {
+              "when": {
+                "resolution": "4K"
+              },
+              "price": 0.113
+            },
+            {
+              "when": {
+                "resolution": "8K"
+              },
+              "price": 0.3402
+            }
+          ],
+          "defaults": {
+            "resolution": "1K"
+          }
+        }
+      ]
+    }
+  }
+]

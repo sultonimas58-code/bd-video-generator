@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "arcreel-catalog-data"
+version = "0.1.0"
+description = "Bundled official model catalog data for ArcReel"
+requires-python = ">=3.14"
+# 纯数据包零运行时依赖，避免与 ArcReel 产生循环依赖；构建与校验依赖放在 dev 组
+dependencies = []
+
+[dependency-groups]
+dev = [
+    # 校验器只有一份：始终取 ArcReel main 上的 arcreel-catalog-core（不提交 uv.lock，CI 每次重新解析）
+    "arcreel-catalog-core @ git+https://github.com/ArcReel/ArcReel@main#subdirectory=packages/arcreel-catalog-core",
+    "pytest>=9.0.2",
+]
+
+[tool.hatch.build.targets.wheel]
+only-include = ["arcreel_catalog_data"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"manifest.json" = "arcreel_catalog_data/manifest.json"
+"catalog.json" = "arcreel_catalog_data/catalog.json"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["arcreel_catalog_data", "manifest.json", "catalog.json", "pyproject.toml", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "PIE", "PT", "RET", "PERF", "RUF", "SIM"]
+# RUF001-003：中文注释与文案里的全角标点被判为「易混淆 unicode」，对中文仓库是纯噪音。
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["arcreel_catalog_data", "catalog_build"]

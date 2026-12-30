@@ -1,0 +1,26 @@
+# dashscope
+
+阿里云百炼 / DashScope 文本、图片、视频与 TTS 媒体 provider。
+
+- 总入口：[DashScope API 概览](https://help.aliyun.com/zh/model-studio/getting-started/models)
+- 接口与能力：[文本生成 API](https://help.aliyun.com/zh/model-studio/qwen-api-reference/)、[图像生成](https://help.aliyun.com/zh/model-studio/image-generation)、[Qwen-Image API](https://help.aliyun.com/zh/model-studio/qwen-image-api)、[Qwen-Image-Edit API](https://help.aliyun.com/zh/model-studio/qwen-image-edit-guide)、[Z-Image API](https://help.aliyun.com/zh/model-studio/z-image-api-reference)、[Wan 图像生成与编辑 API](https://help.aliyun.com/zh/model-studio/wan-image-generation-and-editing-api-reference)、[可灵图像生成 API](https://help.aliyun.com/zh/model-studio/kling-image-generation-api-reference)、[Vidu 图像生成 API](https://help.aliyun.com/zh/model-studio/vidu-image-generation-api-reference)、[视频生成](https://help.aliyun.com/zh/model-studio/use-video-generation)、[Wan 文生视频](https://help.aliyun.com/zh/model-studio/text-to-video-api-reference)、[Wan 图生视频](https://help.aliyun.com/zh/model-studio/image-to-video-general-api-reference)、[Wan 参考生视频](https://help.aliyun.com/zh/model-studio/wan-video-to-video-api-reference)、[HappyWan 视频生成](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)、[HappyHorse 文生视频](https://help.aliyun.com/zh/model-studio/happyhorse-text-to-video-api-reference)、[图生视频](https://help.aliyun.com/zh/model-studio/happyhorse-image-to-video-api-reference)、[参考生视频](https://help.aliyun.com/zh/model-studio/happyhorse-reference-to-video-api-reference)、[PixVerse 文生视频](https://help.aliyun.com/zh/model-studio/pixverse-text-to-video-api-reference)、[PixVerse 图生视频](https://help.aliyun.com/zh/model-studio/pixverse-image-to-video-api-reference)、[PixVerse 参考生视频](https://help.aliyun.com/zh/model-studio/pixverse-reference-to-video-api-reference)、[Qwen TTS](https://help.aliyun.com/zh/model-studio/qwen-tts)、[qwen-audio TTS](https://help.aliyun.com/zh/model-studio/qwen-audio-tts-http-api)
+- 计费：[模型价格](https://help.aliyun.com/zh/model-studio/model-pricing)、[pixverse-v6-max-t2v](https://help.aliyun.com/zh/model-studio/pixverse-v6-max-t2v)、[pixverse-v6-max-it2v](https://help.aliyun.com/zh/model-studio/pixverse-v6-max-it2v)、[viduq3.1-fast_reference2image](https://help.aliyun.com/zh/model-studio/viduq3-1-fast-reference2image)
+- 简介来源（`lib/i18n/<locale>/providers.py` 的 `provider_desc_dashscope`，只写平台是什么，不列模型与能力）：[大模型服务平台百炼](https://www.aliyun.com/product/bailian)、[Model Studio](https://www.alibabacloud.com/en/product/modelstudio)
+- 代码：`lib/config/registry.py::PROVIDER_REGISTRY["dashscope"]`、`lib/backends/text_backends/openai.py::OpenAITextBackend`、`lib/backends/image_backends/dashscope.py::DashScopeImageBackend`、`lib/backends/image_backends/dashscope.py::DashScopeZImageBackend`、`lib/backends/image_backends/dashscope.py::DashScopeViduImageBackend`、`lib/backends/image_backends/dashscope.py::DashScopeViduI25ImageBackend`、`lib/backends/image_backends/dashscope.py::DashScopeKlingImageBackend`、`lib/backends/video_backends/dashscope.py::DashScopeVideoBackend`、`lib/backends/video_backends/dashscope.py::DashScopeHappyWanVideoBackend`、`lib/backends/video_backends/dashscope.py::DashScopePixVerseVideoBackend`、`lib/backends/video_backends/dashscope.py::DashScopePixVerseReferenceVideoBackend`、`lib/backends/audio_backends/dashscope.py::DashScopeAudioBackend`、`lib/backends/audio_backends/dashscope_speech_synthesizer.py::DashScopeSpeechSynthesizerBackend`
+
+`z-image-turbo` 使用 [dashscope-z-image](../endpoints/dashscope-z-image.md)，每次根据一条文本提示词同步生成一张图片。
+
+Vidu I2.5 Fos 和 Solis 使用 [dashscope-vidu-i25-image](../endpoints/dashscope-vidu-i25-image.md)，按项目比例发送像素尺寸。Vidu Q3.1 Fast 使用 [dashscope-vidu-image](../endpoints/dashscope-vidu-image.md)，分别发送分辨率档位和画幅比例。
+
+PixVerse V7 参考图和参考音频使用 [dashscope-pixverse-reference-video](../endpoints/dashscope-pixverse-reference-video.md)。文生视频与首帧图生视频使用 [dashscope-pixverse-video](../endpoints/dashscope-pixverse-video.md)。
+
+普通可灵 V4 图片使用 [dashscope-kling-image](../endpoints/dashscope-kling-image.md)，与 Vidu 异步图片端点分别维护参数映射和输入约束；组图与长图暂不接入。HappyWan / HappyWan Prime 公共视频生成使用 [dashscope-happywan-video](../endpoints/dashscope-happywan-video.md)；参考视频、编辑与延长暂不接入。
+
+## 百炼可灵视频
+
+[可灵视频生成 API](https://help.aliyun.com/zh/model-studio/kling-video-generation-api-reference)的常规直出按请求协议分为 [4.5 Preview](../endpoints/dashscope-kling-v45-video.md)、[4.0 Flash](../endpoints/dashscope-kling-flash-video.md) 和 [4.0 Flash Omni](../endpoints/dashscope-kling-omni-video.md)。预填端点后，运行时按端点决定请求字段，代理模型可使用别名。
+
+- 内置百炼优先使用 `wan3_base_url`，未配置时使用 `base_url`。自定义供应商使用自身的 `base_url`。提交到 `POST /services/aigc/video-generation/video-synthesis` 时设置 `X-DashScope-Async: enable`。续跑沿用提交地址和任务号，通过 `GET /tasks/{task_id}` 取回 `output.video_url`。任务过期时停止取件。
+- 首帧、尾帧和参考图均使用外部 HTTP(S) URL。签发前检查本地图片的实际格式、尺寸、宽高比和大小。远端正式对象按已有格式和大小检查，像素限制由上游校验。提示词按英文和非英文字符加权，时长使用整数秒。各档限制见官方文档的请求参数章节。
+- 成片固定有声，不接受参考音频。发送 `watermark=false`，省略音轨开关、随机种子和分镜控制参数。按实际清晰度和有声档估算。结算优先用 `usage.output_video_duration`，缺失或无效时依次采用 `usage.duration` 和请求时长，保留小数秒。
+- 共享实现见 `lib/backends/video_backends/dashscope.py::DashScopeKlingVideoBackend`、`lib/backends/video_backends/dashscope_kling.py::DashScopeKlingVideoContract` 和 `lib/backends/video_backends/dashscope_kling.py::validate_kling_images`。

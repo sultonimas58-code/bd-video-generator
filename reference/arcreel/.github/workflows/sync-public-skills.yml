@@ -1,0 +1,82 @@
+name: Sync public skills
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-public-skills
+  cancel-in-progress: false
+
+jobs:
+  version-guard:
+    if: github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft
+    runs-on: ubuntu-latest
+    outputs:
+      is_latest: ${{ steps.version_guard.outputs.is_latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - id: version_guard
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: bash .github/scripts/is-latest-stable.sh "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+  sync:
+    needs: version-guard
+    # 手动同步允许指定任意 ref，即使上游版本检查已跳过。
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.version-guard.outputs.is_latest == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          owner: ArcReel
+          repositories: skills
+          permission-contents: write
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ArcReel/skills
+          path: distribution
+          token: ${{ steps.app-token.outputs.token }}
+          # 凭据不写进 distribution/.git/config；推送在下方单条命令里自带远程 URL
+          persist-credentials: false
+
+      - name: Mirror skills
+        run: |
+          rm -rf distribution/skills
+          cp -R source/agent_runtime_profile/.agents/skills distribution/skills
+          cp -R source/skills/setup-arcreel-skills distribution/skills/
+          cp source/skills/LICENSE source/skills/README.md distribution/
+          mkdir -p distribution/.claude-plugin
+          cp source/skills/.claude-plugin/plugin.json distribution/.claude-plugin/
+
+      - name: Push changes
+        working-directory: distribution
+        env:
+          PUSH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          git add -A LICENSE README.md .claude-plugin/plugin.json skills
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: sync skills from ArcReel/ArcReel"
+            branch=$(git rev-parse --abbrev-ref HEAD)
+            git push "https://x-access-token:${PUSH_TOKEN}@github.com/ArcReel/skills.git" "HEAD:refs/heads/${branch}"
+          fi

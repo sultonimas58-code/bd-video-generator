@@ -1,0 +1,88 @@
+package app.bdstudios.videogenerator.video
+
+import android.content.Context
+import android.net.Uri
+import app.bdstudios.videogenerator.data.AppDatabase
+import app.bdstudios.videogenerator.data.JobEntity
+import app.bdstudios.videogenerator.data.JobFiles
+import app.bdstudios.videogenerator.discovery.ModelInfo
+import app.bdstudios.videogenerator.discovery.Rupiah
+import app.bdstudios.videogenerator.data.Images
+import java.util.UUID
+
+/** What the generator form holds when "Generate" is pressed. */
+data class VideoForm(
+    val prompt: String,
+    val negative: String? = null,
+    val durationSec: Int? = null,
+    val resolution: String? = null,
+    val aspectRatio: String? = null,
+    val fps: Int? = null,
+    val seed: Long? = null,
+    val generateAudio: Boolean? = null,
+    val startImage: Uri? = null,
+    val referenceImages: List<Uri> = emptyList(),
+)
+
+/** A reading of the published rates, never a promise: null when the provider published none. */
+object Estimate {
+    fun of(model: ModelInfo, durationSec: Int?, resolution: String?): String? {
+        if (model.priceTiers.isEmpty()) return model.priceText?.let { "$it (harga tercantum)" }
+        val tier = model.priceTiers.firstOrNull { tier ->
+            resolution != null && tier.tier?.equals(resolution, ignoreCase = true) == true
+        } ?: model.priceTiers.first()
+        val label = tier.tier?.let { "$it " } ?: ""
+        val seconds = durationSec ?: model.durationDefault ?: model.durationMax
+        return if (seconds != null) {
+            "$label${Rupiah.of(tier.amount)}/dtk × $seconds dtk = ± ${Rupiah.of(tier.amount * seconds)}"
+        } else {
+            "$label${Rupiah.of(tier.amount)}/dtk"
+        }
+    }
+}
+
+/** Turns a form into a job row: images are copied beside it, then the job is queued. */
+class JobLauncher(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val files: JobFiles,
+) {
+    suspend fun submit(providerId: String, providerName: String, model: ModelInfo, form: VideoForm): String {
+        val id = UUID.randomUUID().toString()
+        val start = form.startImage?.let { uri -> Images.bytes(context, uri)?.let { bytes -> files.input(id, "start").also { it.writeBytes(bytes) }.absolutePath } }
+        val refs = form.referenceImages.take(30).mapIndexedNotNull { index, uri ->
+            Images.bytes(context, uri)?.let { bytes -> files.input(id, "ref$index").also { it.writeBytes(bytes) }.absolutePath }
+        }
+        val params = JobParams(
+            prompt = form.prompt.trim(),
+            negative = form.negative?.trim()?.takeIf { it.isNotEmpty() },
+            durationSec = form.durationSec,
+            resolution = form.resolution,
+            aspectRatio = form.aspectRatio,
+            fps = form.fps,
+            seed = form.seed,
+            generateAudio = form.generateAudio,
+            startImage = start,
+            referenceImages = refs,
+        )
+        val now = System.currentTimeMillis()
+        db.jobs().put(
+            JobEntity(
+                id = id,
+                providerId = providerId,
+                providerName = providerName,
+                modelId = model.id,
+                modelName = model.name,
+                prompt = params.prompt,
+                negative = params.negative,
+                params = params.toJson(),
+                status = JobStatus.PENDING.name,
+                createdAt = now,
+                updatedAt = now,
+                estimateText = Estimate.of(model, form.durationSec, form.resolution),
+            ),
+        )
+        JobScheduler.enqueue(context, id)
+        return id
+    }
+}

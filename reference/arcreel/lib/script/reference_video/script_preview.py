@@ -1,0 +1,241 @@
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from lib.project.asset_types import BUCKET_KEY, asset_name_comparison_key, normalize_asset_bucket
+from lib.references.reference_catalog import (
+    ReferenceCatalog,
+    build_reference_catalog,
+    split_derivative_reference,
+)
+from lib.script.reference_video.text_parser import (
+    derive_references_from_text,
+    inspect_say_residue,
+    split_prompt_lines,
+    split_speech_line,
+    strip_non_empty_mentions,
+)
+from lib.script.reference_video.voice_settings import VoiceRenderSettings
+from lib.script.script_models import ReferenceResource
+
+_EXCERPT_LEN = 30
+
+WARN_UNREGISTERED_MENTION = "ref_warn_unregistered_mention"
+WARN_MALFORMED_SPEECH = "ref_warn_malformed_speech"
+WARN_UNREGISTERED_SPEAKER = "ref_warn_unregistered_speaker"
+WARN_SPEAKER_WITHOUT_AUDIO = "ref_warn_speaker_without_audio"
+WARN_SPEAKER_AUDIO_UNAVAILABLE = "ref_warn_speaker_audio_unavailable"
+WARN_REFERENCE_AUDIO_OVERFLOW = "ref_warn_reference_audio_overflow"
+WARN_SILENT_MODEL = "ref_warn_silent_model"
+WARN_SILENT_EPISODE = "ref_warn_silent_episode"
+WARN_SPEAKER_AUDIO_NEEDS_IMAGE = "ref_warn_speaker_audio_needs_image"
+WARN_UNIT_WITHOUT_SCENE = "ref_warn_unit_without_scene"
+
+
+@dataclass(frozen=True, slots=True)
+class SpokenCue:
+    kind: Literal["dialogue", "voiceover"]
+    text: str
+    speaker: str | None = None
+
+
+@dataclass(frozen=True)
+class ScriptPreview:
+    """一份视频单元正文的读时派生结果，即编辑器「解析预览面板」的内容源。"""
+
+    utterances: list[SpokenCue]
+    warnings: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _warning(key: str, **params: Any) -> dict[str, Any]:
+    return {"key": key, "params": params}
+
+
+def derive_utterances(text: str, *, voiceover: str = "") -> tuple[list[SpokenCue], list[dict[str, Any]]]:
+    utterances: list[SpokenCue] = []
+    warnings: list[dict[str, Any]] = []
+    for index, line in enumerate(split_prompt_lines(text), start=1):
+        parts = split_speech_line(line)
+        for part in parts:
+            if isinstance(part, str):
+                continue
+            utterances.append(SpokenCue(kind="dialogue", speaker=part.speaker, text=part.text))
+        rest = "".join(strip_non_empty_mentions(part) for part in parts if isinstance(part, str))
+        if inspect_say_residue(rest) is not None:
+            warnings.append(_warning(WARN_MALFORMED_SPEECH, line=index, excerpt=line.strip()[:_EXCERPT_LEN]))
+    if voiceover.strip():
+        utterances.append(SpokenCue(kind="voiceover", text=voiceover.strip()))
+    return utterances, warnings
+
+
+@dataclass(frozen=True)
+class VoiceBindings:
+    """一份文稿的声音派生结果：谁在说话、谁绑到了第几段参考音频。
+
+    ``speakers`` 是已登记的 dialogue speaker（首现顺序）——第一段声音特征声明按此顺序逐条发出。
+    ``audio_speakers`` 是其中真正绑上参考音频的子集，**顺序即 ``@音频N`` 编号与
+    ``VideoGenerationRequest.reference_audio_files`` 的字段顺序**（两者同一份派生，不各自重算）。
+    """
+
+    speakers: list[str]
+    audio_speakers: list[str]
+    warnings: list[dict[str, Any]]
+
+
+def derive_voice_bindings(
+    utterances: Sequence[SpokenCue],
+    characters: dict,
+    settings: VoiceRenderSettings,
+    *,
+    speakers_with_reference_image: Collection[str] | None = None,
+) -> VoiceBindings:
+    """从 utterances 机械派生声音绑定：说话人顺序、参考音频编号与降级 warning。
+
+    ``settings`` 收口本次渲染的声音输入档（见 :class:`~lib.script.reference_video.voice_settings
+    .VoiceRenderSettings`）。只有 ``native``（A 类·原生音频参考）才谈得上参考音频的绑定与
+    上限，故「未设参考音频」「超出段数上限」两条只在该档发出；``none``（真无声）时改发一条
+    无声知会。
+
+    ``settings.requested_generate_audio`` 为 False 时无论模型档位如何都不产出
+    ``audio_speakers``，改发一条本集无声知会。参考音频只在这一处收口，prompt 的 ``@音频N``
+    与 ``reference_audio_files`` 因此同源消失，不会出现文本承诺了音色参考、请求里却没有对应
+    音频段的分叉；台词渲染与本开关无关（另见 :func:`lib.script.reference_video.prompt_render
+    ._render_segment_two`），供应商可继续拿台词文本做口型参考。无声知会优先于 ``none`` 档的
+    ``WARN_SILENT_MODEL``：两者都是「这一集听不到声音」，用户主动关掉音频时说模型不产音会指错
+    排查方向。
+
+    ``settings.audio_ready`` 为 None 时按角色资产的 ``reference_audio`` 字段非空判定；执行层
+    传入已解析且确实存在的文件对应的角色名，让编号与实际随请求发出的音频段数严格等长——字段
+    指向已删文件时编号若不同步，``@音频N`` 会指向不存在的段。两条路径共用本函数，避免预览
+    承诺的绑定与生成实际发出的绑定分叉。非 None 时降级原因区分两种：角色 ``reference_audio``
+    字段未设置发 ``WARN_SPEAKER_WITHOUT_AUDIO``；字段有值但不在集合内发
+    ``WARN_SPEAKER_AUDIO_UNAVAILABLE``——前者该去角色设置里补音频，后者字段已填好，该去查
+    它指向的音频本身，排查方向不同，不能合并成一条 warning。后者的成因不止一种（文件被删、
+    字段值指到 ``characters/refs_audio`` 之外都会被
+    :func:`lib.script.reference_video.prompt_render.resolve_reference_audio_paths` 排除），故文案
+    只说「不可用」，不断言具体是哪一种。
+
+    ``settings.requires_reference_image`` 为 True 时（目标 backend 的音频必须逐段挂在具体
+    参考素材项上，如 wan2.7-r2v），纯画外（无参考图）speaker 即使有可用音频也不绑定——绑定后
+    该角色的音频段数会算进 ``max_reference_audio``，但 backend 没有素材项可挂，要么错配给
+    别的角色/场景要么硬失败。降级发一条独立 warning（而非复用「未设参考音频」，原因不同：
+    这里音频确实可用，只是没有画面可挂）。``speakers_with_reference_image`` 是本次实际随
+    请求发出的参考图对应的角色名集合，仅在该位为 True 时读取。
+
+    角色表与两个按名字判定的集合（``audio_ready`` / ``speakers_with_reference_image``）都先归一
+    到资产名比对坐标系（:func:`lib.project.asset_types.asset_name_comparison_key`）。少归一一侧的后果不是
+    报错而是静默降级——该角色被判「未登记」而不发音色声明、或判「无可用音频」而不绑参考音频，
+    用户拿到的是一条声音不对的成片加一条非阻断 warning。
+    """
+    warnings: list[dict[str, Any]] = []
+    characters = normalize_asset_bucket(characters)
+
+    seen: list[str] = []
+    for entry in utterances:
+        speaker = asset_name_comparison_key(entry.speaker or "")
+        if speaker and speaker not in seen:
+            seen.append(speaker)
+
+    registered: list[str] = []
+    for speaker in seen:
+        if speaker in characters:
+            registered.append(speaker)
+        else:
+            warnings.append(_warning(WARN_UNREGISTERED_SPEAKER, name=speaker))
+
+    audio_speakers: list[str] = []
+    if settings.is_silent:
+        if any(entry.speaker for entry in utterances):
+            if not settings.requested_generate_audio:
+                warnings.append(_warning(WARN_SILENT_EPISODE))
+            else:
+                warnings.append(_warning(WARN_SILENT_MODEL, provider=settings.provider_id, model=settings.model_id))
+    elif settings.voice_consistency == "native":
+        image_names = {asset_name_comparison_key(name) for name in speakers_with_reference_image or ()}
+        audio_ready = (
+            {asset_name_comparison_key(name) for name in settings.audio_ready}
+            if settings.audio_ready is not None
+            else None
+        )
+        for speaker in registered:
+            char_data = characters.get(speaker)
+            audio_field_set = bool(char_data.get("reference_audio")) if isinstance(char_data, dict) else False
+            has_audio = speaker in audio_ready if audio_ready is not None else audio_field_set
+            if not has_audio:
+                if audio_ready is not None and audio_field_set:
+                    warnings.append(_warning(WARN_SPEAKER_AUDIO_UNAVAILABLE, name=speaker))
+                else:
+                    warnings.append(_warning(WARN_SPEAKER_WITHOUT_AUDIO, name=speaker))
+            elif settings.requires_reference_image and speaker not in image_names:
+                warnings.append(_warning(WARN_SPEAKER_AUDIO_NEEDS_IMAGE, name=speaker))
+            elif settings.max_reference_audio is not None and len(audio_speakers) >= settings.max_reference_audio:
+                warnings.append(
+                    _warning(WARN_REFERENCE_AUDIO_OVERFLOW, limit=settings.max_reference_audio, name=speaker)
+                )
+            else:
+                audio_speakers.append(speaker)
+
+    return VoiceBindings(speakers=registered, audio_speakers=audio_speakers, warnings=warnings)
+
+
+def _lacks_scene_reference(project: dict, references: Collection[ReferenceResource]) -> bool:
+    return bool(project.get(BUCKET_KEY["scene"])) and not any(ref.type == "scene" for ref in references)
+
+
+def unit_lacks_scene_reference(
+    text: str,
+    project: dict,
+    *,
+    catalog: ReferenceCatalog | None = None,
+) -> bool:
+    """该单元正文一个已登记场景资产都没引用（项目登记了场景时才成立）。
+
+    未引用场景时画面地点由模型自由决定，室内外交替的相邻单元会各自发挥、对不上；项目一张
+    场景资产都没登记时恒为 False——那时没有可引用的场景，提示指不出任何动作（商品为主体的
+    广告项目即属此列）。
+
+    判据的唯一出口：编辑器预览的读时 warning 与拆分回执的逐 unit 提示都经本函数，分成两处
+    各自判定时，同一份正文会在两个面板给出相反的结论。按未裁剪的派生结果判定：这条问的是
+    作者写没写场景引用，与能力上限裁掉了哪几张图无关。
+    """
+    if not (project.get(BUCKET_KEY["scene"]) or {}):
+        return False
+    references, _missing = derive_references_from_text(text, project, catalog=catalog)
+    return _lacks_scene_reference(project, references)
+
+
+def build_script_preview(
+    text: str,
+    project: dict,
+    settings: VoiceRenderSettings,
+    *,
+    voiceover: str = "",
+    catalog: ReferenceCatalog | None = None,
+) -> ScriptPreview:
+    if catalog is None:
+        catalog = build_reference_catalog(project)
+    references, missing = derive_references_from_text(text, project, catalog=catalog)
+
+    warnings = [_warning(WARN_UNREGISTERED_MENTION, name=name) for name in missing]
+    if _lacks_scene_reference(project, references):
+        warnings.append(_warning(WARN_UNIT_WITHOUT_SCENE))
+    utterances, syntax_warnings = derive_utterances(text, voiceover=voiceover)
+    warnings.extend(syntax_warnings)
+
+    character_image_names = {
+        entry.asset_name
+        if (entry := catalog.lookup("character", ref.name)) is not None
+        else split_derivative_reference(ref.name)[0]
+        for ref in references
+        if ref.type == "character" and ref.name
+    }
+
+    bindings = derive_voice_bindings(
+        utterances,
+        project.get(BUCKET_KEY["character"]) or {},
+        settings,
+        speakers_with_reference_image=character_image_names,
+    )
+    warnings.extend(bindings.warnings)
+
+    return ScriptPreview(utterances=utterances, warnings=warnings)
