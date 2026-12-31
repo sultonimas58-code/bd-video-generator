@@ -339,6 +339,18 @@ class OpenPixCatalogue(private val http: Http) : Catalogue {
         if ("last_frame" in needs) features += Cap.END_IMAGE
         if (needs.any { it.startsWith("image") } || "first_frame" in needs || "last_frame" in needs) features += Cap.IMAGE_TO_VIDEO
         var maxRefs: Int? = null
+        // media is an object map {role: true|false|{min,max}} on openpix, an array of {role, max} elsewhere.
+        caps.optJSONObject("media")?.let { map ->
+            fun maxOf(key: String): Int? = (map.optJSONObject(key)?.optInt("max", 0) ?: 0).takeIf { it > 0 }
+            val on = { key: String -> map.optBoolean(key) || map.optJSONObject(key) != null }
+            if (on("first_frame")) features += Cap.START_IMAGE
+            if (on("last_frame")) features += Cap.END_IMAGE
+            if (on("reference_image") || on("character_image")) {
+                features += Cap.REFERENCE_IMAGES
+                maxRefs = maxOf("reference_image") ?: maxOf("character_image")
+            }
+            if (on("first_frame") || on("last_frame") || on("reference_image") || on("character_image")) features += Cap.IMAGE_TO_VIDEO
+        }
         val media = caps.optJSONArray("media")
         for (i in 0 until (media?.length() ?: 0)) {
             val entry = media?.optJSONObject(i) ?: continue
@@ -360,7 +372,8 @@ class OpenPixCatalogue(private val http: Http) : Catalogue {
         if (resolutions.isNotEmpty()) features += Cap.RESOLUTION
         val ratios = caps.optJSONArray("aspect_ratios")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         if (ratios.isNotEmpty()) features += Cap.ASPECT_RATIO
-        if (caps.optBoolean("generate_audio")) features += Cap.AUDIO
+        val audio = caps.opt("generate_audio")
+        if (audio == true || (audio as? JSONArray)?.length()?.let { it > 0 } == true) features += Cap.AUDIO
         return info.copy(
             category = ModelCategory.VIDEO,
             caps = features,
