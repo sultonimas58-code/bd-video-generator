@@ -41,6 +41,7 @@ data class VideoRequest(
     val startImage: ByteArray? = null,
     val endImage: ByteArray? = null,
     val referenceImages: List<ByteArray> = emptyList(),
+    val referenceVideos: List<ByteArray> = emptyList(),
 ) {
     override fun equals(other: Any?) = this === other
     override fun hashCode() = System.identityHashCode(this)
@@ -64,10 +65,12 @@ interface VideoAdapter {
 }
 
 object VideoAdapters {
-    fun forProvider(http: Http, provider: Provider): VideoAdapter? = when (provider.resolved) {
-        app.bdstudios.videogenerator.net.AdapterKind.MORTERA -> MorteraVideoAdapter(http)
-        else -> null
-    }
+    /**
+     * The task API (`POST /videos`, poll `GET /videos/{id}`, `GET /videos/{id}/content`)
+     * is the shape most gateways expose, so every provider uses it; which web the key
+     * came from does not change it.
+     */
+    fun forProvider(http: Http, provider: Provider): VideoAdapter = MorteraVideoAdapter(http)
 
     /** Inline images are sent as data URLs, which Mortera Cloud accepts for start_image and reference_images. */
     fun dataUrl(bytes: ByteArray, type: String = "image/jpeg") = "data:$type;base64," + java.util.Base64.getEncoder().encodeToString(bytes)
@@ -97,6 +100,11 @@ class MorteraVideoAdapter(private val http: Http) : VideoAdapter {
         if (request.referenceImages.isNotEmpty()) {
             body.put("reference_images", JSONArray().apply {
                 request.referenceImages.take(30).forEach { put(JSONObject().put("url", VideoAdapters.dataUrl(it))) }
+            })
+        }
+        if (request.referenceVideos.isNotEmpty()) {
+            body.put("reference_videos", JSONArray().apply {
+                request.referenceVideos.take(3).forEach { put(JSONObject().put("url", VideoAdapters.dataUrl(it, "video/mp4"))) }
             })
         }
         val answer = http.json(provider, key, "POST", "/videos", body, idempotent = true)

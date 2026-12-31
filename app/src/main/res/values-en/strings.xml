@@ -75,7 +75,6 @@
     <string name="gen_negative">Negative prompt</string>
     <string name="gen_start_image">Start image</string>
     <string name="gen_start_image_pick">Pick image</string>
-    <string name="gen_start_image_remove">Remove</string>
     <string name="gen_reference">Reference images</string>
     <string name="gen_duration">Duration</string>
     <string name="gen_resolution">Resolution</string>
@@ -208,4 +207,20 @@
     <string name="gen_ref_clear">Clear all</string>
     <string name="gen_ref_add">Add image</string>
     <string name="gen_ref_hint">Optional, several allowed. Used as reference for character, style or mood.</string>
+    <string name="gen_no_models">No video models read from your providers yet. Add another provider or refresh the catalogue.</string>
+    <string name="gen_mode_i2v">Image to Video</string>
+    <string name="gen_mode_i2v_ends">Image to Video · Start + End</string>
+    <string name="gen_mode_t2v">Text to Video</string>
+    <string name="gen_frames">Start &amp; End Image</string>
+    <string name="gen_frames_hint">Without a start image the video is made from text (Text to Video).</string>
+    <string name="gen_end_image">End image</string>
+    <string name="gen_characters">Character references</string>
+    <string name="gen_ref_videos">Video references</string>
+    <string name="gen_ref_video_add">Add video</string>
+    <string name="gen_ref_video_hint">Sent as reference_videos (mp4). Models that do not take it ignore the field.</string>
+    <string name="gen_clear">Clear</string>
+    <string name="gen_pick">Pick</string>
+    <string name="gen_change">Change</string>
+    <string name="gen_estimate_note">Estimate from the provider\'s catalogue price; the final cost follows the provider\'s bill.</string>
+    <string name="gen_start_image_remove">Remove</string>
 </resources>

@@ -76,7 +76,6 @@
     <string name="gen_negative">Negative prompt</string>
     <string name="gen_start_image">Gambar awal</string>
     <string name="gen_start_image_pick">Pilih gambar</string>
-    <string name="gen_start_image_remove">Hapus</string>
     <string name="gen_reference">Gambar referensi</string>
     <string name="gen_duration">Durasi</string>
     <string name="gen_resolution">Resolusi</string>
@@ -209,4 +208,20 @@
     <string name="gen_ref_clear">Hapus semua</string>
     <string name="gen_ref_add">Tambah gambar</string>
     <string name="gen_ref_hint">Opsional, bisa banyak. Dipakai sebagai acuan karakter, gaya, atau suasana.</string>
+    <string name="gen_no_models">Belum ada model video yang terbaca dari provider. Tambahkan provider lain atau tekan Perbarui katalog.</string>
+    <string name="gen_mode_i2v">Image to Video</string>
+    <string name="gen_mode_i2v_ends">Image to Video · Awal + Akhir</string>
+    <string name="gen_mode_t2v">Text to Video</string>
+    <string name="gen_frames">Gambar Awal &amp; Akhir</string>
+    <string name="gen_frames_hint">Tanpa gambar awal, video dibuat otomatis dari teks (Text to Video).</string>
+    <string name="gen_end_image">Gambar akhir</string>
+    <string name="gen_characters">Referensi karakter</string>
+    <string name="gen_ref_videos">Referensi video</string>
+    <string name="gen_ref_video_add">Tambah video</string>
+    <string name="gen_ref_video_hint">Dikirim sebagai reference_videos (mp4). Model yang tidak menerimanya akan mengabaikan field ini.</string>
+    <string name="gen_clear">Hapus teks</string>
+    <string name="gen_pick">Pilih</string>
+    <string name="gen_change">Ganti</string>
+    <string name="gen_estimate_note">Perkiraan dari harga katalog provider; biaya akhir mengikuti tagihan provider.</string>
+    <string name="gen_start_image_remove">Hapus</string>
 </resources>

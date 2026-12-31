@@ -20,7 +20,9 @@ data class JobParams(
     val seed: Long? = null,
     val generateAudio: Boolean? = null,
     val startImage: String? = null,
+    val endImage: String? = null,
     val referenceImages: List<String> = emptyList(),
+    val referenceVideos: List<String> = emptyList(),
 ) {
     fun toJson(): String = JSONObject()
         .put("prompt", prompt)
@@ -32,7 +34,9 @@ data class JobParams(
         .put("seed", seed ?: JSONObject.NULL)
         .put("audio", generateAudio ?: JSONObject.NULL)
         .put("start", startImage ?: JSONObject.NULL)
+        .put("end", endImage ?: JSONObject.NULL)
         .put("refs", JSONArray(referenceImages))
+        .put("refVideos", JSONArray(referenceVideos))
         .toString()
 
     companion object {
@@ -41,6 +45,8 @@ data class JobParams(
             fun text(key: String): String? = if (o.has(key) && !o.isNull(key)) o.optString(key).takeIf { it.isNotBlank() } else null
             fun int(key: String): Int? = if (o.has(key) && !o.isNull(key)) o.optInt(key) else null
             val refs = o.optJSONArray("refs")
+            val refVideos = o.optJSONArray("refVideos")
+            fun paths(array: JSONArray?): List<String> = buildList { for (i in 0 until (array?.length() ?: 0)) array!!.optString(i).let { if (it.isNotBlank()) add(it) } }
             return JobParams(
                 prompt = o.optString("prompt"),
                 negative = text("negative"),
@@ -51,7 +57,9 @@ data class JobParams(
                 seed = if (o.has("seed") && !o.isNull("seed")) o.optLong("seed") else null,
                 generateAudio = if (o.has("audio") && !o.isNull("audio")) o.optBoolean("audio") else null,
                 startImage = text("start"),
-                referenceImages = buildList { for (i in 0 until (refs?.length() ?: 0)) refs!!.optString(i).let { if (it.isNotBlank()) add(it) } },
+                endImage = text("end"),
+                referenceImages = paths(refs),
+                referenceVideos = paths(refVideos),
             )
         }
     }
@@ -88,7 +96,7 @@ class JobEngine(
         if (job.cancelRequested) return finish(job, JobStatus.CANCELLED, error = null)
         val (entity, key) = providers.withKey(job.providerId) ?: return finish(job, JobStatus.FAILED, error = "Provider dihapus atau key tidak bisa dibuka.")
         val provider = entity.toProvider(key)
-        val adapter = VideoAdapters.forProvider(http, provider) ?: return finish(job, JobStatus.FAILED, error = "Provider ini belum punya adapter video.")
+        val adapter = VideoAdapters.forProvider(http, provider)
         val params = JobParams.of(job.params)
         val adapterRequests: VideoRequest = VideoRequest(
             model = job.modelId,
@@ -101,7 +109,9 @@ class JobEngine(
             seed = params.seed,
             generateAudio = params.generateAudio,
             startImage = params.startImage?.let { File(it).takeIf(File::isFile)?.readBytes() },
+            endImage = params.endImage?.let { File(it).takeIf(File::isFile)?.readBytes() },
             referenceImages = params.referenceImages.mapNotNull { File(it).takeIf(File::isFile)?.readBytes() },
+            referenceVideos = params.referenceVideos.mapNotNull { File(it).takeIf(File::isFile)?.readBytes() },
         )
         val state = try {
             val taskId = job.taskId

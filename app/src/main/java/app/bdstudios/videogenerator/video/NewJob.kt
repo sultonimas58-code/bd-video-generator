@@ -21,7 +21,9 @@ data class VideoForm(
     val seed: Long? = null,
     val generateAudio: Boolean? = null,
     val startImage: Uri? = null,
+    val endImage: Uri? = null,
     val referenceImages: List<Uri> = emptyList(),
+    val referenceVideos: List<Uri> = emptyList(),
 )
 
 /** A reading of the published rates, in Poin Kredit. Null when the provider published none. */
@@ -53,6 +55,11 @@ class JobLauncher(
     suspend fun submit(providerId: String, providerName: String, model: ModelInfo, form: VideoForm): String {
         val id = UUID.randomUUID().toString()
         val start = form.startImage?.let { uri -> Images.bytes(context, uri)?.let { bytes -> files.input(id, "start").also { it.writeBytes(bytes) }.absolutePath } }
+        val end = form.endImage?.let { uri -> Images.bytes(context, uri)?.let { bytes -> files.input(id, "end").also { it.writeBytes(bytes) }.absolutePath } }
+        val refVideos = form.referenceVideos.take(3).mapIndexedNotNull { index, uri ->
+            runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                ?.let { bytes -> files.input(id, "vid$index").also { it.writeBytes(bytes) }.absolutePath }
+        }
         val refs = form.referenceImages.take(30).mapIndexedNotNull { index, uri ->
             Images.bytes(context, uri)?.let { bytes -> files.input(id, "ref$index").also { it.writeBytes(bytes) }.absolutePath }
         }
@@ -66,7 +73,9 @@ class JobLauncher(
             seed = form.seed,
             generateAudio = form.generateAudio,
             startImage = start,
+            endImage = end,
             referenceImages = refs,
+            referenceVideos = refVideos,
         )
         val now = System.currentTimeMillis()
         db.jobs().put(
