@@ -3,12 +3,14 @@ package app.bdstudios.videogenerator.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.bdstudios.videogenerator.CrashLog
 
 /** Where this app keeps its own files: finished videos, their thumbnails, and inputs still on their way. */
 class JobFiles(context: Context) : app.bdstudios.videogenerator.video.FileStore {
@@ -47,26 +49,47 @@ class JobFiles(context: Context) : app.bdstudios.videogenerator.video.FileStore 
     }
 }
 
-/** Reads a picture the person picked, small enough to send (long side 1280, JPEG 85). */
+/** Reads a picture the person picked in any format Android can decode, small enough to send (long side 1280, JPEG 85). */
 object Images {
     suspend fun bytes(context: Context, uri: Uri, maxSide: Int = 1280): ByteArray? = withContext(Dispatchers.IO) {
         try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return@withContext null
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide * 2) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return@withContext null
+            val decoded = decode(context, uri, maxSide) ?: return@withContext null
             val scale = maxSide.toFloat() / maxOf(decoded.width, decoded.height)
-            val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt(), (decoded.height * scale).toInt(), true) else decoded
+            val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(2), (decoded.height * scale).toInt().coerceAtLeast(2), true) else decoded
             ByteArrayOutputStream().use { out ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
                 if (bitmap !== decoded) bitmap.recycle()
+                decoded.recycle()
                 out.toByteArray()
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            CrashLog.log("image", error)
+            null
+        } catch (error: OutOfMemoryError) {
+            CrashLog.log("image", Exception(error))
             null
         }
+    }
+
+    /** ImageDecoder (API 28+) handles PNG, JPEG, WEBP, GIF, HEIF/HEIC, AVIF; BitmapFactory is the fallback. */
+    private fun decode(context: Context, uri: Uri, maxSide: Int): Bitmap? {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val viaDecoder = runCatching {
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                    val long = maxOf(info.size.width, info.size.height)
+                    if (long > maxSide) decoder.setTargetSampleSize((long / maxSide).coerceAtLeast(1))
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            }.getOrNull()
+            if (viaDecoder != null) return viaDecoder
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     }
 }
 

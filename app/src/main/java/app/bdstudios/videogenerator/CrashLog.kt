@@ -27,6 +27,14 @@ object CrashLog {
         }
     }
 
+    /** A non-fatal problem worth reporting (e.g. an unreadable picture). */
+    fun log(tag: String, error: Throwable) = runCatching {
+        val stack = StringWriter()
+        error.printStackTrace(PrintWriter(stack))
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        file?.appendText("$time · ${BuildConfig.VERSION_NAME} · $tag\n${stack.toString().take(2000)}\n\n")
+    }
+
     fun read(): String? = file?.takeIf { it.exists() }?.readText()
 
     fun clear() {
