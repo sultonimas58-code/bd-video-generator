@@ -64,6 +64,7 @@ import app.bdstudios.videogenerator.ui.BdTextButton
 import app.bdstudios.videogenerator.ui.CatalogActions
 import app.bdstudios.videogenerator.ui.JobLines
 import app.bdstudios.videogenerator.ui.SectionTitle
+import androidx.compose.material.icons.filled.FolderOpen
 import app.bdstudios.videogenerator.ui.theme.bd
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -73,13 +74,13 @@ const val TELEGRAM_URL = "https://t.me/bangdjack"
 const val INSTAGRAM_URL = "https://instagram.com/bangdjack.real"
 
 @Composable
-fun HomeScreen(app: BdApp, onGenerate: () -> Unit, onConnect: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit) {
+fun HomeScreen(app: BdApp, onGenerate: () -> Unit, onConnect: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit, onRefs: () -> Unit) {
     val providers by app.providers.providers().collectAsStateWithLifecycle(initialValue = null)
     val active = providers?.firstOrNull { it.isActive } ?: providers?.firstOrNull()
     when {
         providers == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = bd.accent) }
         active == null -> Welcome(app, onConnect = onConnect, onSettings = onSettings)
-        else -> Dashboard(app, activeName = active.name, balance = active.balanceText, onGenerate = onGenerate, onSettings = onSettings, onHistory = onHistory)
+        else -> Dashboard(app, activeName = active.name, balance = active.balanceText, onGenerate = onGenerate, onSettings = onSettings, onHistory = onHistory, onRefs = onRefs)
     }
 }
 
@@ -202,7 +203,7 @@ private fun Welcome(app: BdApp, onConnect: () -> Unit, onSettings: () -> Unit) {
 
 /** Greeting, balance in points, quick create, and the latest jobs. Secrets are never shown. */
 @Composable
-private fun Dashboard(app: BdApp, activeName: String, balance: String?, onGenerate: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit) {
+private fun Dashboard(app: BdApp, activeName: String, balance: String?, onGenerate: () -> Unit, onSettings: () -> Unit, onHistory: () -> Unit, onRefs: () -> Unit) {
     val providers by app.providers.providers().collectAsStateWithLifecycle(initialValue = emptyList())
     val jobs by app.jobs.recent(4).collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
@@ -229,6 +230,8 @@ private fun Dashboard(app: BdApp, activeName: String, balance: String?, onGenera
                         Text(stringResource(R.string.home_tagline), style = MaterialTheme.typography.bodyMedium, color = bd.fgMuted)
                         Spacer(Modifier.height(16.dp))
                         BdButton(text = stringResource(R.string.home_create), icon = Icons.Filled.Movie, onClick = onGenerate)
+                        Spacer(Modifier.height(8.dp))
+                        BdButton(text = stringResource(R.string.refs_title), icon = Icons.Filled.FolderOpen, onClick = onRefs)
                     }
                 }
                 BdCard {

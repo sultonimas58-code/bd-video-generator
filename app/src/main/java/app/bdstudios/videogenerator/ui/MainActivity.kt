@@ -45,6 +45,9 @@ import app.bdstudios.videogenerator.ui.screens.ApiManagerScreen
 import app.bdstudios.videogenerator.ui.screens.ExplorerScreen
 import app.bdstudios.videogenerator.ui.screens.GeneratorScreen
 import app.bdstudios.videogenerator.ui.screens.HistoryScreen
+import app.bdstudios.videogenerator.ui.screens.PromptScreen
+import app.bdstudios.videogenerator.ui.screens.RefsScreen
+import app.bdstudios.videogenerator.ui.Drafts
 import app.bdstudios.videogenerator.ui.screens.HomeScreen
 import app.bdstudios.videogenerator.ui.screens.SettingsScreen
 import app.bdstudios.videogenerator.ui.theme.BdTheme
@@ -132,11 +135,12 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                         onConnect = { nav.navigate("api") { launchSingleTop = true } },
                         onSettings = { nav.navigate("settings") },
                         onHistory = { nav.navigate("history") { launchSingleTop = true } },
+                        onRefs = { nav.navigate("refs") { launchSingleTop = true } },
                     )
                 }
                 composable(
-                    "generate?model={model}&provider={provider}",
-                    arguments = listOf(navArgument("model") { type = NavType.StringType; defaultValue = "" }, navArgument("provider") { type = NavType.StringType; defaultValue = "" }),
+                    "generate?model={model}&provider={provider}&r={r}",
+                    arguments = listOf(navArgument("model") { type = NavType.StringType; defaultValue = "" }, navArgument("provider") { type = NavType.StringType; defaultValue = "" }, navArgument("r") { type = NavType.StringType; defaultValue = "" }),
                 ) { entry ->
                     GeneratorScreen(
                         app = app,
@@ -144,6 +148,9 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                         initialProvider = entry.arguments?.getString("provider").orEmpty(),
                         onOpenApi = { nav.navigate("api") { launchSingleTop = true } },
                         onOpenHistory = { nav.navigate("history") { launchSingleTop = true } },
+                        initialNonce = entry.arguments?.getString("r").orEmpty(),
+                        onOpenPrompt = { text -> Drafts.prompt = text; nav.navigate("prompt") { launchSingleTop = true } },
+                        onOpenHistoryRefs = { nav.navigate("refs") { launchSingleTop = true } },
                     )
                 }
                 composable("explorer") {
@@ -155,7 +162,23 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                     )
                 }
                 composable("api") { ApiManagerScreen(app) }
-                composable("history") { HistoryScreen(app, onOpenApi = { nav.navigate("api") { launchSingleTop = true } }) }
+                composable("refs") {
+                    RefsScreen(app, onBack = { nav.popBackStack() }, onUse = { nav.navigate("generate?r=${System.nanoTime()}") { launchSingleTop = true } })
+                }
+                composable("prompt") {
+                    PromptScreen(Drafts.prompt.orEmpty(), onBack = { nav.popBackStack() })
+                }
+                composable("history") {
+                    HistoryScreen(
+                        app,
+                        onOpenApi = { nav.navigate("api") { launchSingleTop = true } },
+                        onRegenerate = { regen ->
+                            Drafts.regen = regen
+                            val m = java.net.URLEncoder.encode(regen.modelId, "UTF-8")
+                            nav.navigate("generate?model=$m&provider=${regen.providerId}&r=${System.nanoTime()}") { launchSingleTop = true }
+                        },
+                    )
+                }
                 composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }, onOpenApi = { nav.navigate("api") { launchSingleTop = true } }) }
             }
         }

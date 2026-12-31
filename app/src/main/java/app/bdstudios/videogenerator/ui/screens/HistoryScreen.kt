@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Replay
@@ -48,6 +50,9 @@ import app.bdstudios.videogenerator.R
 import app.bdstudios.videogenerator.data.JobEntity
 import app.bdstudios.videogenerator.ui.BdCard
 import app.bdstudios.videogenerator.ui.BdHeader
+import app.bdstudios.videogenerator.ui.BdTextButton
+import app.bdstudios.videogenerator.ui.Drafts
+import app.bdstudios.videogenerator.video.JobParams
 import app.bdstudios.videogenerator.ui.ConfirmDialog
 import app.bdstudios.videogenerator.ui.EmptyState
 import app.bdstudios.videogenerator.ui.JobLines
@@ -65,13 +70,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun HistoryScreen(app: BdApp, onOpenApi: () -> Unit) {
+fun HistoryScreen(app: BdApp, onOpenApi: () -> Unit, onRegenerate: (Drafts.Regen) -> Unit = {}) {
     val jobs by app.jobs.all().collectAsStateWithLifecycle(initialValue = emptyList())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var deleting by remember { mutableStateOf<JobEntity?>(null) }
     var cancelling by remember { mutableStateOf<JobEntity?>(null) }
+    var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val refItems by app.refs.items.collectAsStateWithLifecycle(initialValue = emptyList())
     val saved = stringResource(R.string.history_saved)
     val notDownloaded = stringResource(R.string.history_not_downloaded)
     val requeued = stringResource(R.string.history_requeued)
@@ -106,6 +113,44 @@ fun HistoryScreen(app: BdApp, onOpenApi: () -> Unit) {
                             JobLines(job)
                             durationText(job.durationSec)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = bd.fgDim) }
                         }
+                    }
+                    val shown = job.id in expanded
+                    val params = remember(job.params) { JobParams.of(job.params) }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.hist_prompt), color = bd.fgMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(job.prompt.ifBlank { "—" }, color = bd.fg, style = MaterialTheme.typography.bodySmall, maxLines = if (shown) Int.MAX_VALUE else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (job.prompt.length > 120 || job.prompt.count { it == '\n' } > 1) {
+                        BdTextButton(text = stringResource(if (shown) R.string.gen_prompt_less else R.string.gen_prompt_show)) {
+                            expanded = if (shown) expanded - job.id else expanded + job.id
+                        }
+                    }
+                    val byName = remember(refItems) { refItems.associateBy { it.name } }
+                    val usedRefs = params.library.mapNotNull { byName[it] }
+                    if (usedRefs.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("${stringResource(R.string.hist_refs)}: ${usedRefs.size}", color = bd.fgMuted, style = MaterialTheme.typography.labelSmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            usedRefs.take(6).forEach { item ->
+                                Box(Modifier.size(width = 64.dp, height = 40.dp).clip(RoundedCornerShape(8.dp)).background(bd.raised), contentAlignment = Alignment.Center) {
+                                    AsyncImage(app.refs.uri(item), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    if (item.video) Icon(Icons.Filled.Movie, contentDescription = null, tint = bd.fg)
+                                }
+                            }
+                        }
+                    }
+                    BdTextButton(text = stringResource(R.string.hist_regen), icon = Icons.Filled.Replay) {
+                        onRegenerate(
+                            Drafts.Regen(
+                                providerId = job.providerId,
+                                modelId = job.modelId,
+                                prompt = job.prompt,
+                                images = usedRefs.filterNot { it.video }.map { it.name },
+                                videos = usedRefs.filter { it.video }.map { it.name },
+                                durationSec = job.durationSec ?: params.durationSec,
+                                resolution = params.resolution,
+                                aspectRatio = params.aspectRatio,
+                            ),
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (file != null) {

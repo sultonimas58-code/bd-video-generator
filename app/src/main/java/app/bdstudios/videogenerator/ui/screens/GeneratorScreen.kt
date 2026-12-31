@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +70,7 @@ import app.bdstudios.videogenerator.ui.BdField
 import app.bdstudios.videogenerator.ui.BdHeader
 import app.bdstudios.videogenerator.ui.BdTextButton
 import app.bdstudios.videogenerator.ui.CatalogActions
+import app.bdstudios.videogenerator.ui.Drafts
 import app.bdstudios.videogenerator.ui.DropdownField
 import app.bdstudios.videogenerator.ui.Option
 import app.bdstudios.videogenerator.ui.Pill
@@ -116,7 +119,7 @@ private fun resolutionsFor(info: ModelInfo): List<String> {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, onOpenApi: () -> Unit, onOpenHistory: () -> Unit) {
+fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, onOpenApi: () -> Unit, onOpenHistory: () -> Unit, onOpenPrompt: (String) -> Unit, onOpenHistoryRefs: () -> Unit, initialNonce: String = "") {
     val providers by app.providers.providers().collectAsStateWithLifecycle(initialValue = emptyList())
     val allModels by app.models.all().collectAsStateWithLifecycle(initialValue = emptyList())
     val providerIds = remember(providers) { providers.map { it.id }.toSet() }
@@ -131,7 +134,7 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
         ?: videoModels.firstOrNull()
     val provider = selected?.let { providersById[it.providerId] }
     val info = selected
-    val key = selected?.let { "${it.providerId}/${it.id}" }
+    val key = selected?.let { "${it.providerId}/${it.id}#$initialNonce" }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
@@ -142,13 +145,35 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
         }
     }
 
-    var prompt by remember(key) { mutableStateOf("") }
+    // "Generate ulang" from history, read once.
+    val regen = remember { Drafts.regen?.also { Drafts.regen = null } }
+    fun libUris(names: List<String>?, videos: Boolean) = names.orEmpty().mapNotNull { name ->
+        app.refs.byName(listOf(name)).firstOrNull()?.takeIf { it.video == videos }?.let { app.refs.uri(it) }
+    }
+    var prompt by remember(key) { mutableStateOf(regen?.prompt.orEmpty()) }
+    var showAllPrompt by remember(key) { mutableStateOf(false) }
     var builtin by remember(key) { mutableStateOf<Set<Int>>(emptySet()) }
-    var refs by remember(key) { mutableStateOf<List<Uri>>(emptyList()) }
-    var refVideos by remember(key) { mutableStateOf<List<Uri>>(emptyList()) }
-    var duration by remember(key) { mutableStateOf(info?.let { durationsFor(it).firstOrNull() }) }
-    var ratio by remember(key) { mutableStateOf<String?>(null) }
-    var resolution by remember(key) { mutableStateOf(info?.let { resolutionsFor(it).firstOrNull() }) }
+    var refs by remember(key) { mutableStateOf(libUris(regen?.images, false).take(MAX_REFS)) }
+    var refVideos by remember(key) { mutableStateOf(libUris(regen?.videos, true).take(MAX_REF_VIDEOS)) }
+    var duration by remember(key) { mutableStateOf(regen?.durationSec ?: info?.let { durationsFor(it).firstOrNull() }) }
+    var ratio by remember(key) { mutableStateOf(regen?.aspectRatio) }
+    var resolution by remember(key) { mutableStateOf(regen?.resolution ?: info?.let { resolutionsFor(it).firstOrNull() }) }
+
+    // References picked on the Referensi screen.
+    LaunchedEffect(Unit) {
+        val names = Drafts.picked
+        if (names.isNotEmpty()) {
+            Drafts.picked = emptyList()
+            val items = app.refs.byName(names)
+            refs = (refs + items.filterNot { it.video }.map { app.refs.uri(it) }).distinct().take(MAX_REFS)
+            refVideos = (refVideos + items.filter { it.video }.map { app.refs.uri(it) }).distinct().take(MAX_REF_VIDEOS)
+        }
+    }
+    // Back from the prompt editor.
+    val lifecycleState by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState(initial = androidx.lifecycle.Lifecycle.State.CREATED)
+    LaunchedEffect(lifecycleState) {
+        if (lifecycleState == androidx.lifecycle.Lifecycle.State.RESUMED) Drafts.prompt?.let { prompt = it; Drafts.prompt = null }
+    }
     var previewId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -213,18 +238,33 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                         onSelect = { modelKey = it },
                     )
 
-                    // Prompt: no length limit.
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(bd.panel).padding(4.dp)) {
-                        BdField(prompt, { prompt = it }, stringResource(R.string.gen_prompt), placeholder = stringResource(R.string.gen_prompt_hint), singleLine = false, minLines = 6)
-                    }
-                    Row {
-                        Text("${prompt.length} ${stringResource(R.string.gen_chars)}", color = bd.fgDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        BdTextButton(text = stringResource(R.string.gen_clear), onClick = { prompt = "" })
+                    // Prompt stays short on screen; "SELENGKAPNYA" opens the editor.
+                    BdCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SectionTitle(stringResource(R.string.gen_prompt), modifier = Modifier.weight(1f))
+                            Text("${prompt.length} ${stringResource(R.string.gen_chars)}", color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        if (prompt.isBlank()) {
+                            BdField(prompt, { prompt = it }, stringResource(R.string.gen_prompt_short), placeholder = stringResource(R.string.gen_prompt_hint), singleLine = false, minLines = 2)
+                        } else {
+                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bd.field).clickable { onOpenPrompt(prompt) }.padding(12.dp)) {
+                                Text(prompt, color = bd.fg, style = MaterialTheme.typography.bodySmall, maxLines = if (showAllPrompt) Int.MAX_VALUE else 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                        Row {
+                            if (prompt.isNotBlank()) BdTextButton(text = stringResource(R.string.gen_prompt_more), onClick = { onOpenPrompt(prompt) })
+                            if (prompt.length > 120 || prompt.count { it == '\n' } > 3) BdTextButton(text = stringResource(if (showAllPrompt) R.string.gen_prompt_less else R.string.gen_prompt_show), onClick = { showAllPrompt = !showAllPrompt })
+                            Spacer(Modifier.weight(1f))
+                            if (prompt.isNotBlank()) BdTextButton(text = stringResource(R.string.gen_clear), color = bd.danger, onClick = { prompt = "" })
+                        }
                     }
 
                     // Built-in references: kept inside the app, sent to the server like any uploaded image.
                     BdCard {
-                        SectionTitle(stringResource(R.string.gen_builtin))
+                        SectionTitle(stringResource(R.string.gen_builtin)) {
+                            BdTextButton(text = stringResource(R.string.refs_title), icon = Icons.Filled.FolderOpen, onClick = onOpenHistoryRefs)
+                        }
                         Text(stringResource(R.string.gen_builtin_hint), color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(8.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -344,7 +384,7 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                                     referenceImages = (refs + builtin.sorted().mapNotNull { BuiltinRefs.uri(app, it) }).take(MAX_REFS),
                                     referenceVideos = refVideos,
                                 )
-                                val outcome = runCatching { withContext(Dispatchers.IO) { JobLauncher(app, app.database, app.files).submit(p.id, p.name, m, form) } }
+                                val outcome = runCatching { withContext(Dispatchers.IO) { JobLauncher(app, app.database, app.files, app.refs).submit(p.id, p.name, m, form) } }
                                 busy = false
                                 val id = outcome.getOrNull()
                                 if (id == null) {

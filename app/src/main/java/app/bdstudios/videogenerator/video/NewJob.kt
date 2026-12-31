@@ -8,6 +8,7 @@ import app.bdstudios.videogenerator.data.JobFiles
 import app.bdstudios.videogenerator.discovery.ModelInfo
 import app.bdstudios.videogenerator.discovery.Points
 import app.bdstudios.videogenerator.data.Images
+import java.io.File
 import java.util.UUID
 
 /** What the generator form holds when "Generate" is pressed. */
@@ -51,6 +52,7 @@ class JobLauncher(
     private val context: Context,
     private val db: AppDatabase,
     private val files: JobFiles,
+    private val refsLibrary: app.bdstudios.videogenerator.data.RefLibrary? = null,
 ) {
     suspend fun submit(providerId: String, providerName: String, model: ModelInfo, form: VideoForm): String {
         val id = UUID.randomUUID().toString()
@@ -66,6 +68,12 @@ class JobLauncher(
         val picked = listOfNotNull(form.startImage, form.endImage) + form.referenceImages
         val read = listOfNotNull(start, end).size + refs.size
         if (picked.size > read) throw IllegalStateException("${picked.size - read} gambar referensi tidak terbaca. Pilih ulang (JPG/PNG).")
+        val library = mutableListOf<String>()
+        fun keep(bytes: ByteArray?, video: Boolean) { bytes?.let { refsLibrary?.ingest(it, video)?.let { item -> library += item.name } } }
+        fun keepFile(path: String?, video: Boolean) { path?.let { File(it).takeIf(File::isFile)?.readBytes()?.let { bytes -> keep(bytes, video) } } }
+        listOfNotNull(start, end).forEach { keepFile(it, false) }
+        refs.forEach { keepFile(it, false) }
+        refVideos.forEach { keepFile(it, true) }
         val params = JobParams(
             prompt = form.prompt.trim(),
             negative = form.negative?.trim()?.takeIf { it.isNotEmpty() },
@@ -79,6 +87,7 @@ class JobLauncher(
             endImage = end,
             referenceImages = refs,
             referenceVideos = refVideos,
+            library = library,
         )
         val now = System.currentTimeMillis()
         db.jobs().put(

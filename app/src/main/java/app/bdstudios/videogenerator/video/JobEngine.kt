@@ -23,6 +23,7 @@ data class JobParams(
     val endImage: String? = null,
     val referenceImages: List<String> = emptyList(),
     val referenceVideos: List<String> = emptyList(),
+    val library: List<String> = emptyList(),
 ) {
     fun toJson(): String = JSONObject()
         .put("prompt", prompt)
@@ -37,6 +38,7 @@ data class JobParams(
         .put("end", endImage ?: JSONObject.NULL)
         .put("refs", JSONArray(referenceImages))
         .put("refVideos", JSONArray(referenceVideos))
+        .put("lib", JSONArray(library))
         .toString()
 
     companion object {
@@ -60,6 +62,7 @@ data class JobParams(
                 endImage = text("end"),
                 referenceImages = paths(refs),
                 referenceVideos = paths(refVideos),
+                library = paths(o.optJSONArray("lib")),
             )
         }
     }

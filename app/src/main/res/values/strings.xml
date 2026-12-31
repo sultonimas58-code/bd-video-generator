@@ -227,4 +227,25 @@
     <string name="gen_mode_v2v">Video referensi ke Video</string>
     <string name="gen_builtin">Referensi bawaan</string>
     <string name="gen_builtin_hint">Tersimpan di aplikasi. Ketuk untuk pakai, ketuk lagi untuk lepas.</string>
+    <string name="refs_title">Referensi</string>
+    <string name="refs_subtitle">Tersimpan di aplikasi, tidak hilang</string>
+    <string name="refs_all">Semua</string>
+    <string name="refs_images">Gambar</string>
+    <string name="refs_videos">Video</string>
+    <string name="refs_empty">Belum ada referensi. Setiap gambar/video yang kamu pakai untuk generate otomatis tersimpan di sini.</string>
+    <string name="refs_hint">Ketuk untuk pilih. Bintang = simpan permanen; tanpa bintang dihapus otomatis setelah 7 hari.</string>
+    <string name="refs_use">Pakai untuk Generate</string>
+    <string name="refs_delete">Hapus</string>
+    <string name="refs_delete_confirm">Hapus referensi ini dari aplikasi?</string>
+    <string name="refs_marked">Disimpan permanen</string>
+    <string name="refs_unmarked">Tidak permanen, dihapus otomatis dalam 7 hari</string>
+    <string name="prompt_title">Editor Prompt</string>
+    <string name="prompt_save">Simpan</string>
+    <string name="gen_prompt_short">Tulis prompt...</string>
+    <string name="gen_prompt_more">SELENGKAPNYA</string>
+    <string name="gen_prompt_show">Tampilkan semua</string>
+    <string name="gen_prompt_less">Ringkas</string>
+    <string name="hist_prompt">Prompt</string>
+    <string name="hist_refs">Referensi</string>
+    <string name="hist_regen">Generate ulang</string>
 </resources>

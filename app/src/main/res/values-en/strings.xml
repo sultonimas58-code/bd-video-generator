@@ -226,4 +226,25 @@
     <string name="gen_mode_v2v">Video to video</string>
     <string name="gen_builtin">Built-in references</string>
     <string name="gen_builtin_hint">Stored inside the app. Tap to use, tap again to remove.</string>
+    <string name="refs_title">References</string>
+    <string name="refs_subtitle">Stored in the app, never goes missing</string>
+    <string name="refs_all">All</string>
+    <string name="refs_images">Images</string>
+    <string name="refs_videos">Videos</string>
+    <string name="refs_empty">No references yet. Every image/video you generate with is kept here automatically.</string>
+    <string name="refs_hint">Tap to select. Star = keep forever; without a star it is removed after 7 days.</string>
+    <string name="refs_use">Use for Generate</string>
+    <string name="refs_delete">Delete</string>
+    <string name="refs_delete_confirm">Delete this reference from the app?</string>
+    <string name="refs_marked">Kept forever</string>
+    <string name="refs_unmarked">Not permanent, removed after 7 days</string>
+    <string name="prompt_title">Prompt Editor</string>
+    <string name="prompt_save">Save</string>
+    <string name="gen_prompt_short">Write a prompt...</string>
+    <string name="gen_prompt_more">SHOW FULL</string>
+    <string name="gen_prompt_show">Show all</string>
+    <string name="gen_prompt_less">Collapse</string>
+    <string name="hist_prompt">Prompt</string>
+    <string name="hist_refs">References</string>
+    <string name="hist_regen">Regenerate</string>
 </resources>

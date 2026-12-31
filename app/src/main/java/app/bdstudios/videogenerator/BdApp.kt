@@ -6,6 +6,7 @@ import app.bdstudios.videogenerator.data.JobFiles
 import app.bdstudios.videogenerator.data.JobRepository
 import app.bdstudios.videogenerator.data.ModelRepository
 import app.bdstudios.videogenerator.data.ProviderRepository
+import app.bdstudios.videogenerator.data.RefLibrary
 import app.bdstudios.videogenerator.data.Settings
 import app.bdstudios.videogenerator.net.Http
 import app.bdstudios.videogenerator.security.KeyVault
@@ -30,6 +31,7 @@ open class BdApp : Application() {
     val providers: ProviderRepository by lazy { ProviderRepository(database, vault) }
     val models: ModelRepository by lazy { ModelRepository(database) }
     val jobs: JobRepository by lazy { JobRepository(database) }
+    val refs: RefLibrary by lazy { RefLibrary(this) }
 
     private val notifier by lazy { Notifier(this, settings) }
 
@@ -45,6 +47,7 @@ open class BdApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        appScope.launch { runCatching { refs.cleanup() } }
         // A task that was under way when the app was closed carries on.
         appScope.launch {
             runCatching {

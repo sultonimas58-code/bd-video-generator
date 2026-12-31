@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="videos" path="videos/" />
+    <files-path name="refs" path="refs/" />
     <cache-path name="tmp" path="tmp/" />
     <cache-path name="log" path="log/" />
 </paths>
