@@ -8,6 +8,7 @@ import java.net.URI
 enum class AdapterKind(val key: String) {
     AUTO("auto"),
     MORTERA("mortera"),
+    OPENPIX("openpix"),
     OPENAI("openai");
 
     companion object {
@@ -55,6 +56,9 @@ object Endpoints {
         val host = uri.host?.lowercase() ?: return url.trimEnd('/')
         val path = (uri.path ?: "").trimEnd('/')
         val base = "${uri.scheme}://$host${if (uri.port > 0) ":${uri.port}" else ""}"
+        if (host == "openpix.cc" || host.endsWith(".openpix.cc")) {
+            return if (path.isEmpty() || path == "/") "$base/v1" else "$base$path"
+        }
         if (host == "mortera.cloud" || host.endsWith(".mortera.cloud")) {
             return if (path.isEmpty() || path == "/") "$base/v1" else "$base$path"
         }
@@ -63,7 +67,11 @@ object Endpoints {
 
     fun detect(baseUrl: String): AdapterKind {
         val host = try { URI(baseUrl.trim()).host?.lowercase() } catch (_: Exception) { null } ?: return AdapterKind.OPENAI
-        return if (host == "mortera.cloud" || host.endsWith(".mortera.cloud")) AdapterKind.MORTERA else AdapterKind.OPENAI
+        return when {
+            host == "openpix.cc" || host.endsWith(".openpix.cc") -> AdapterKind.OPENPIX
+            host == "mortera.cloud" || host.endsWith(".mortera.cloud") -> AdapterKind.MORTERA
+            else -> AdapterKind.OPENAI
+        }
     }
 
     /** A URL is usable only when it is an absolute https address. */

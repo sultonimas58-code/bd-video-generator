@@ -58,6 +58,7 @@ data class ApiError(
                     code = error.optString("code", "").ifBlank { error.optString("type", "") }.ifBlank { null }
                     if (error.has("isRetryable")) retryable = error.optBoolean("isRetryable")
                 } else {
+                    code = body.optString("error_code", "").ifBlank { null }
                     // Some gateways answer {"message": "..."} or {"detail": "..."} instead.
                     message = body.optString("message", "").ifBlank { body.optString("detail", "") }
                     code = body.optString("code", "").ifBlank { null }

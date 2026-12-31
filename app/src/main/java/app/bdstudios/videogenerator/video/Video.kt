@@ -1,10 +1,13 @@
 package app.bdstudios.videogenerator.video
 
+import app.bdstudios.videogenerator.net.AdapterKind
+import app.bdstudios.videogenerator.net.ApiError
 import app.bdstudios.videogenerator.net.ApiException
 import app.bdstudios.videogenerator.net.Http
 import app.bdstudios.videogenerator.net.Provider
 import app.bdstudios.videogenerator.security.SecretKey
 import java.io.OutputStream
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -70,7 +73,10 @@ object VideoAdapters {
      * is the shape most gateways expose, so every provider uses it; which web the key
      * came from does not change it.
      */
-    fun forProvider(http: Http, provider: Provider): VideoAdapter = MorteraVideoAdapter(http)
+    fun forProvider(http: Http, provider: Provider): VideoAdapter = when (provider.resolved) {
+        AdapterKind.OPENPIX -> OpenPixVideoAdapter(http)
+        else -> MorteraVideoAdapter(http)
+    }
 
     /** Inline images are sent as data URLs, which Mortera Cloud accepts for start_image and reference_images. */
     fun dataUrl(bytes: ByteArray, type: String = "image/jpeg") = "data:$type;base64," + java.util.Base64.getEncoder().encodeToString(bytes)
@@ -164,6 +170,140 @@ class MorteraVideoAdapter(private val http: Http) : VideoAdapter {
             }
         }
         return null
+    }
+}
+
+/**
+ * The unified video API of openpix.cc gateways. Media must be HTTPS URLs the
+ * server can read, so images and videos are uploaded first:
+ * `POST /v1/video-uploads {sha256, bytes, mime}` then resumable
+ * `PUT /v1/video-uploads/{id}/{offset}` (octet-stream) until it answers `url`.
+ * The job goes in through `POST /v1/videos/requests/{request_id}`
+ * {model, prompt, duration, resolution, aspect_ratio, generate_audio,
+ * media[{role, url}]}, then the receipt is polled until it names `remote_id`;
+ * `GET /v1/videos/{id}` reports queued|in_progress|completed|failed and
+ * `GET /v1/videos/{id}/content` streams the mp4. Task ids of receipts are
+ * kept as "req:<uuid>" so a create that was interrupted is resumed by
+ * polling the receipt, never by creating twice.
+ */
+class OpenPixVideoAdapter(private val http: Http) : VideoAdapter {
+
+    private val uploaded = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val plain = http.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
+    override suspend fun create(provider: Provider, key: SecretKey, request: VideoRequest): TaskState {
+        val media = JSONArray()
+        suspend fun add(role: String, bytes: ByteArray, fallback: String) {
+            media.put(JSONObject().put("role", role).put("url", upload(provider, key, bytes, sniff(bytes, fallback))))
+        }
+        request.startImage?.let { add("first_frame", it, "image/jpeg") }
+        request.endImage?.let { add("last_frame", it, "image/jpeg") }
+        request.referenceImages.take(10).forEach { add("reference_image", it, "image/jpeg") }
+        request.referenceVideos.take(3).forEach { add("reference_video", it, "video/mp4") }
+        val body = JSONObject().put("model", request.model).put("prompt", request.prompt)
+        request.durationSec?.let { body.put("duration", it) }
+        request.resolution?.let { body.put("resolution", it) }
+        request.aspectRatio?.let { body.put("aspect_ratio", it) }
+        request.generateAudio?.let { body.put("generate_audio", it) }
+        if (media.length() > 0) body.put("media", media)
+        val requestId = java.util.UUID.randomUUID().toString()
+        val receipt = http.json(provider, key, "POST", "/videos/requests/$requestId", body)
+        return receiptState(requestId, receipt)
+    }
+
+    override suspend fun status(provider: Provider, key: SecretKey, taskId: String): TaskState {
+        if (taskId.startsWith("req:")) {
+            val id = taskId.removePrefix("req:")
+            return receiptState(id, http.json(provider, key, "GET", "/videos/requests/$id"))
+        }
+        val answer = http.json(provider, key, "GET", "/videos/$taskId")
+        val status = JobStatus.of(answer.optString("status", answer.optString("state")))
+        val progress = answer.optInt("progress", -1).takeIf { it in 0..100 }
+        val error = answer.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() && it != "null" }
+            ?: answer.optString("failure_reason").takeIf { it.isNotBlank() }
+        return TaskState(taskId, if (error != null && status != JobStatus.COMPLETED) JobStatus.FAILED else status, progress, error)
+    }
+
+    private fun receiptState(requestId: String, receipt: JSONObject): TaskState {
+        val remote = receipt.optString("remote_id").ifBlank { receipt.optString("task_id") }
+        val state = receipt.optString("state").lowercase()
+        val error = receipt.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+            ?: receipt.optString("error_code").takeIf { it.isNotBlank() }?.let { code ->
+                receipt.optString("message").takeIf { it.isNotBlank() }?.let { "$code: $it" } ?: code
+            }
+        return when {
+            state == "rejected" -> TaskState("req:$requestId", JobStatus.FAILED, error = error ?: "Ditolak provider")
+            remote.isNotBlank() -> TaskState(remote, JobStatus.PENDING)
+            else -> TaskState("req:$requestId", JobStatus.PENDING, error = error)
+        }
+    }
+
+    override suspend fun download(provider: Provider, key: SecretKey, taskId: String, out: OutputStream, onProgress: (Long) -> Unit): Long {
+        val host = try { java.net.URI(provider.root).host } catch (_: Exception) { null }
+        var url = provider.root.trimEnd('/') + "/videos/$taskId/content"
+        repeat(6) {
+            val builder = okhttp3.Request.Builder().url(url).header("X-Title", "BD Video Generator")
+            val same = try { url.toHttpUrl().host == host } catch (_: Exception) { false }
+            if (same) builder.header("Authorization", "Bearer ${key.reveal()}")
+            val response = plain.newCall(builder.build()).execute()
+            val location = if (response.isRedirect) response.header("Location") else null
+            if (location != null) {
+                response.close()
+                url = url.toHttpUrl().resolve(location)?.toString() ?: location
+                return@repeat
+            }
+            response.use {
+                if (!it.isSuccessful) throw ApiException(ApiError.from(it.code, it.body?.string()?.take(4000).orEmpty()))
+                val expected = it.body?.contentLength() ?: -1
+                it.body?.byteStream()?.use { input ->
+                    val buffer = ByteArray(1 shl 16)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        total += read
+                        if (total % (1 shl 20) < buffer.size) onProgress(if (expected > 0) total * 100 / expected else -1)
+                    }
+                    return total
+                }
+            }
+            return 0
+        }
+        throw ApiException(ApiError(ApiError.Kind.NETWORK, 0, message = "Terlalu banyak pengalihan unduhan"))
+    }
+
+    override suspend fun cancel(provider: Provider, key: SecretKey, taskId: String) = false
+
+    private suspend fun upload(provider: Provider, key: SecretKey, bytes: ByteArray, mime: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        uploaded[digest]?.let { return it }
+        val ticket = http.json(provider, key, "POST", "/video-uploads",
+            JSONObject().put("sha256", digest).put("bytes", bytes.size.toLong()).put("mime", mime))
+        val id = ticket.optString("id").ifBlank { throw ApiException(ApiError(ApiError.Kind.UNKNOWN, 200, message = "Upload referensi ditolak")) }
+        val chunk = ticket.optLong("chunk_bytes", 8L shl 20).coerceIn(64L shl 10, 8L shl 20)
+        var offset = ticket.optLong("offset", 0L).coerceIn(0L, bytes.size.toLong())
+        var url = ticket.optString("url").takeIf { it.startsWith("https://") }
+        var tries = 0
+        while (url == null && offset < bytes.size && tries++ < 200) {
+            val end = minOf(bytes.size.toLong(), offset + chunk).toInt()
+            val answer = http.putBytes(provider, key, "/video-uploads/$id/$offset", bytes.copyOfRange(offset.toInt(), end))
+            url = answer.optString("url").takeIf { it.startsWith("https://") }
+            val next = answer.optLong("offset", -1L)
+            if (next <= offset) break
+            offset = next
+        }
+        url = url ?: ticket.optString("url").takeIf { it.startsWith("https://") }
+            ?: throw ApiException(ApiError(ApiError.Kind.UNKNOWN, 200, message = "Upload referensi tidak selesai"))
+        uploaded[digest] = url
+        return url
+    }
+
+    private fun sniff(bytes: ByteArray, fallback: String): String = when {
+        bytes.size > 12 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() -> "image/png"
+        bytes.size > 12 && bytes[0] == 'R'.code.toByte() && bytes[8] == 'W'.code.toByte() -> "image/webp"
+        bytes.size > 12 && bytes[4] == 'f'.code.toByte() && bytes[8].toInt() != 0 -> "video/mp4"
+        else -> fallback
     }
 }
 

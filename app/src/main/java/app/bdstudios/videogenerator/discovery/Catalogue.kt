@@ -24,6 +24,7 @@ interface Catalogue {
 object Catalogues {
     fun forProvider(http: Http, provider: Provider): Catalogue = when (provider.resolved) {
         AdapterKind.MORTERA -> MorteraCatalogue(http)
+        AdapterKind.OPENPIX -> OpenPixCatalogue(http)
         else -> OpenAiCatalogue(http)
     }
 }
@@ -282,6 +283,94 @@ class OpenAiCatalogue(private val http: Http) : Catalogue {
         }
         val data = body.optJSONArray("data") ?: throw CatalogueUnavailable("Jawaban /models tidak berisi daftar data.")
         return (0 until data.length()).mapNotNull { index -> data.optJSONObject(index)?.let { ModelMapper.fromOpenAi(provider.id, it) } }
+    }
+
+    override suspend fun check(provider: Provider, key: SecretKey): CheckResult {
+        val models = runCatching { models(provider, key) }.getOrElse { error ->
+            return when (error) {
+                is CatalogueUnavailable -> CheckResult(false, error.message ?: "Katalog otomatis tidak tersedia.")
+                is ApiException -> CheckResult(false, error.error.friendly)
+                else -> CheckResult(false, error.message ?: "Gagal")
+            }
+        }
+        val video = models.count { it.isVideo }
+        return CheckResult(true, "Terhubung · ${models.size} model · $video video")
+    }
+}
+
+/**
+ * openpix.cc gateways: `/models` is the plain OpenAI list, while the public
+ * capability table `/videos/models` says per id whether it does
+ * text_to_video, which `needs` (first_frame/last_frame), the media roles and
+ * counts, `durations`, `resolutions` and `aspect_ratios`. Both are merged; the
+ * capability table alone is used for ids that /models does not list.
+ */
+class OpenPixCatalogue(private val http: Http) : Catalogue {
+
+    override suspend fun models(provider: Provider, key: SecretKey): List<ModelInfo> {
+        val table = runCatching {
+            val body = http.json(provider, key, "GET", "/videos/models")
+            val array = body.optJSONArray("data") ?: body.optJSONArray("models") ?: body.optJSONArray("video_models")
+            (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
+        }.getOrElse { emptyList() }
+        val byId = table.associateBy { it.optString("id") }
+        val list = runCatching { http.json(provider, key, "GET", "/models") }.getOrNull()
+            ?.optJSONArray("data") ?: JSONArray()
+        val models = (0 until list.length()).mapNotNull { index ->
+            val raw = list.optJSONObject(index) ?: return@mapNotNull null
+            val id = raw.optString("id").ifBlank { return@mapNotNull null }
+            merge(ModelMapper.fromOpenAi(provider.id, raw) ?: return@mapNotNull null, byId[id])
+        }.toMutableList()
+        val known = models.map { it.id }.toSet()
+        table.filter { it.optString("id") !in known }.forEach { caps ->
+            val id = caps.optString("id")
+            if (id.isBlank()) return@forEach
+            models += merge(ModelInfo(provider.id, id, id, null, ModelCategory.VIDEO, emptySet(), listOf("text", "image"), listOf("video"), emptyList()), caps)
+        }
+        return models
+    }
+
+    private fun merge(info: ModelInfo, caps: JSONObject?): ModelInfo {
+        if (caps == null || !caps.optBoolean("video", true) && caps.optBoolean("chat", false)) return info
+        val features = info.caps.toMutableSet()
+        features += Cap.TEXT_TO_VIDEO
+        val needs = caps.optJSONArray("needs")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        if ("first_frame" in needs || "image" in needs) features += Cap.START_IMAGE
+        if ("last_frame" in needs) features += Cap.END_IMAGE
+        if (needs.any { it.startsWith("image") } || "first_frame" in needs || "last_frame" in needs) features += Cap.IMAGE_TO_VIDEO
+        var maxRefs: Int? = null
+        val media = caps.optJSONArray("media")
+        for (i in 0 until (media?.length() ?: 0)) {
+            val entry = media?.optJSONObject(i) ?: continue
+            val role = entry.optString("role")
+            when (role) {
+                "first_frame" -> features += Cap.START_IMAGE
+                "last_frame" -> features += Cap.END_IMAGE
+                "reference_image", "character_image" -> {
+                    features += Cap.REFERENCE_IMAGES
+                    val max = entry.optInt("max", entry.optInt("max_count", 0))
+                    if (max > 0) maxRefs = max
+                }
+            }
+            if (role.endsWith("_image") || role.endsWith("_frame")) features += Cap.IMAGE_TO_VIDEO
+        }
+        val durations = caps.optJSONArray("durations")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it).let { v -> (v as? Number)?.toInt() ?: v.toString().toIntOrNull() } } } ?: emptyList()
+        if (durations.isNotEmpty() || caps.has("duration_min")) features += Cap.DURATION
+        val resolutions = caps.optJSONArray("resolutions")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        if (resolutions.isNotEmpty()) features += Cap.RESOLUTION
+        val ratios = caps.optJSONArray("aspect_ratios")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        if (ratios.isNotEmpty()) features += Cap.ASPECT_RATIO
+        if (caps.optBoolean("generate_audio")) features += Cap.AUDIO
+        return info.copy(
+            category = ModelCategory.VIDEO,
+            caps = features,
+            durations = info.durations.ifEmpty { durations },
+            durationMin = info.durationMin ?: caps.optInt("duration_min", 0).takeIf { it > 0 },
+            durationMax = info.durationMax ?: caps.optInt("duration_max", 0).takeIf { it > 0 },
+            resolutions = info.resolutions.ifEmpty { resolutions },
+            ratios = info.ratios.ifEmpty { ratios },
+            maxReferenceImages = info.maxReferenceImages ?: maxRefs,
+        )
     }
 
     override suspend fun check(provider: Provider, key: SecretKey): CheckResult {

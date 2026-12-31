@@ -175,6 +175,7 @@ fun ApiManagerScreen(app: BdApp) {
 private fun adapterLabel(key: String) = when (AdapterKind.of(key)) {
     AdapterKind.AUTO -> stringResource(R.string.api_adapter_auto)
     AdapterKind.MORTERA -> stringResource(R.string.api_adapter_standard)
+    AdapterKind.OPENPIX -> stringResource(R.string.api_adapter_standard)
     AdapterKind.OPENAI -> "OpenAI-compatible"
 }
 

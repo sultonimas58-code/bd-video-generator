@@ -57,6 +57,27 @@ class Http(val client: OkHttpClient = defaultClient()) {
         response.use { read(it) }
     }
 
+    /** A raw octet-stream PUT (media upload); the answer is JSON. */
+    suspend fun putBytes(provider: Provider, key: SecretKey, path: String, bytes: ByteArray, type: String = "application/octet-stream"): JSONObject =
+        withContext(Dispatchers.IO) {
+            val media = type.toMediaType()
+            val request = request(provider, key, "PUT", path, null, emptyMap())
+                .header("Content-Type", type)
+                .put(bytes.toRequestBody(media))
+                .build()
+            val response = try {
+                client.newCall(request).execute()
+            } catch (error: IOException) {
+                throw ApiException(ApiError.network(error))
+            }
+            val text = response.use { read(it) }.first
+            try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                throw ApiException(ApiError(ApiError.Kind.UNKNOWN, 200, message = "Jawaban bukan JSON: ${text.take(120)}"))
+            }
+        }
+
     /** The body stream of a 2xx answer; the caller closes it. */
     suspend fun stream(provider: Provider, key: SecretKey, path: String, query: Map<String, String> = emptyMap()): Response =
         withContext(Dispatchers.IO) {
