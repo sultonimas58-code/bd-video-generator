@@ -113,7 +113,17 @@ class MorteraVideoAdapter(private val http: Http) : VideoAdapter {
                 request.referenceVideos.take(3).forEach { put(JSONObject().put("url", VideoAdapters.dataUrl(it, "video/mp4"))) }
             })
         }
-        val answer = http.json(provider, key, "POST", "/videos", body, idempotent = true)
+        val answer = try {
+            http.json(provider, key, "POST", "/videos", body, idempotent = true)
+        } catch (error: ApiException) {
+            val first = request.referenceImages.firstOrNull()
+            if (request.startImage == null && first != null && (error.error.http == 400 || error.error.http == 422 || error.error.kind == ApiError.Kind.INVALID)) {
+                // Gateways that only take an opening frame: retry once with the first reference as start_image.
+                body.put("start_image", JSONObject().put("url", VideoAdapters.dataUrl(first)))
+                return parse(http.json(provider, key, "POST", "/videos", body, idempotent = true))
+            }
+            throw error
+        }
         return parse(answer)
     }
 
@@ -192,13 +202,15 @@ class OpenPixVideoAdapter(private val http: Http) : VideoAdapter {
     private val plain = http.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     override suspend fun create(provider: Provider, key: SecretKey, request: VideoRequest): TaskState {
+        // Every image is a reference; only when the server refuses references does the first one go as first_frame.
+        val firstAsFrame = request.startImage != null || firstFrameFallback(provider, key, request) || request in forcedFirstFrame
         val media = JSONArray()
         suspend fun add(role: String, bytes: ByteArray, fallback: String) {
             media.put(JSONObject().put("role", role).put("url", upload(provider, key, bytes, sniff(bytes, fallback))))
         }
         request.startImage?.let { add("first_frame", it, "image/jpeg") }
-        request.endImage?.let { add("last_frame", it, "image/jpeg") }
-        request.referenceImages.take(10).forEach { add("reference_image", it, "image/jpeg") }
+        val rest = request.referenceImages.take(10)
+        rest.forEachIndexed { index, bytes -> add(if (firstAsFrame && index == 0) "first_frame" else "reference_image", bytes, "image/jpeg") }
         request.referenceVideos.take(3).forEach { add("reference_video", it, "video/mp4") }
         val body = JSONObject().put("model", request.model).put("prompt", request.prompt)
         request.durationSec?.let { body.put("duration", it) }
@@ -207,9 +219,35 @@ class OpenPixVideoAdapter(private val http: Http) : VideoAdapter {
         request.generateAudio?.let { body.put("generate_audio", it) }
         if (media.length() > 0) body.put("media", media)
         val requestId = java.util.UUID.randomUUID().toString()
-        val receipt = http.json(provider, key, "POST", "/videos/requests/$requestId", body)
+        val receipt = try {
+            http.json(provider, key, "POST", "/videos/requests/$requestId", body)
+        } catch (error: ApiException) {
+            val text = error.error.message
+            if (media.length() > 0 && (error.error.http == 400 || error.error.http == 422 || error.error.kind == ApiError.Kind.INVALID) &&
+                ("reference_image" in text || "media" in text || "first_frame" in text)) {
+                // Retry once with the first image as the opening frame, which several models require.
+                forcedFirstFrame.add(request)
+                return create(provider, key, request)
+            }
+            throw error
+        }
         return receiptState(requestId, receipt)
     }
+
+    /** Models whose table says first_frame is required (or that have no reference_image) get the first image as the opening frame. */
+    private suspend fun firstFrameFallback(provider: Provider, key: SecretKey, request: VideoRequest): Boolean {
+        request.startImage?.let { return true }
+        if (request.referenceImages.isEmpty()) return false
+        val table = runCatching { http.json(provider, key, "GET", "/videos/models") }.getOrNull() ?: return false
+        val list = table.optJSONArray("data") ?: return false
+        val entry = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.firstOrNull { it.optString("id") == request.model } ?: return false
+        val media = entry.optJSONObject("media") ?: return false
+        val needsFrame = entry.optJSONArray("needs")?.let { a -> (0 until a.length()).any { a.optString(it) == "first_frame" } } == true
+        val refsOff = !media.optBoolean("reference_image") && media.optJSONObject("reference_image") == null
+        return needsFrame || refsOff
+    }
+
+    private val forcedFirstFrame: MutableSet<VideoRequest> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
     override suspend fun status(provider: Provider, key: SecretKey, taskId: String): TaskState {
         if (taskId.startsWith("req:")) {

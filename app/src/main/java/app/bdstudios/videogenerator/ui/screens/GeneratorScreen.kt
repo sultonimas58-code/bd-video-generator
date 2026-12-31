@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Refresh
@@ -142,8 +143,7 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
     }
 
     var prompt by remember(key) { mutableStateOf("") }
-    var start by remember(key) { mutableStateOf<Uri?>(null) }
-    var end by remember(key) { mutableStateOf<Uri?>(null) }
+    var builtin by remember(key) { mutableStateOf<Set<Int>>(emptySet()) }
     var refs by remember(key) { mutableStateOf<List<Uri>>(emptyList()) }
     var refVideos by remember(key) { mutableStateOf<List<Uri>>(emptyList()) }
     var duration by remember(key) { mutableStateOf(info?.let { durationsFor(it).firstOrNull() }) }
@@ -154,8 +154,6 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
     var refreshing by remember { mutableStateOf(false) }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { }
-    val pickStart = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) start = uri }
-    val pickEnd = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) end = uri }
     val pickRefs = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_REFS)) { uris ->
         if (uris.isNotEmpty()) refs = (refs + uris).distinct().take(MAX_REFS)
     }
@@ -169,8 +167,8 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
         Option("${m.providerId}/${m.id}", if (name != null) "$name · ${m.name}" else m.name)
     }
     val modeLabel = when {
-        start != null && end != null -> stringResource(R.string.gen_mode_i2v_ends)
-        start != null -> stringResource(R.string.gen_mode_i2v)
+        refVideos.isNotEmpty() -> stringResource(R.string.gen_mode_v2v)
+        refs.isNotEmpty() -> stringResource(R.string.gen_mode_i2v)
         else -> stringResource(R.string.gen_mode_t2v)
     }
     val canSubmit = provider != null && info != null
@@ -224,26 +222,25 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                         BdTextButton(text = stringResource(R.string.gen_clear), onClick = { prompt = "" })
                     }
 
-                    // Start and end frames: empty start means text to video.
+                    // Built-in references: kept inside the app, sent to the server like any uploaded image.
                     BdCard {
-                        SectionTitle(stringResource(R.string.gen_frames))
-                        Text(stringResource(R.string.gen_frames_hint), color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FrameSlot(
-                                label = stringResource(R.string.gen_start_image),
-                                uri = start,
-                                onPick = { pickStart.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                                onClear = { start = null },
-                                modifier = Modifier.weight(1f),
-                            )
-                            FrameSlot(
-                                label = stringResource(R.string.gen_end_image),
-                                uri = end,
-                                onPick = { pickEnd.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                                onClear = { end = null },
-                                modifier = Modifier.weight(1f),
-                            )
+                        SectionTitle(stringResource(R.string.gen_builtin))
+                        Text(stringResource(R.string.gen_builtin_hint), color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BuiltinRefs.ids.forEach { res ->
+                                val on = res in builtin
+                                val uri = remember(res) { BuiltinRefs.uri(app, res) }
+                                Box(
+                                    modifier = Modifier.size(80.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                                        builtin = if (on) builtin - res else (builtin + res).take(MAX_REFS).toSet()
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AsyncImage(uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    if (on) Box(Modifier.fillMaxSize().background(bd.accent.copy(alpha = 0.35f))) { Icon(Icons.Filled.Check, contentDescription = null, tint = bd.fg, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) }
+                                }
+                            }
                         }
                     }
 
@@ -344,14 +341,17 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                                     durationSec = duration,
                                     resolution = resolution,
                                     aspectRatio = ratio,
-                                    startImage = start,
-                                    endImage = end,
-                                    referenceImages = refs,
+                                    referenceImages = (refs + builtin.sorted().mapNotNull { BuiltinRefs.uri(app, it) }).take(MAX_REFS),
                                     referenceVideos = refVideos,
                                 )
-                                val id = withContext(Dispatchers.IO) { JobLauncher(app, app.database, app.files).submit(p.id, p.name, m, form) }
-                                previewId = id
+                                val outcome = runCatching { withContext(Dispatchers.IO) { JobLauncher(app, app.database, app.files).submit(p.id, p.name, m, form) } }
                                 busy = false
+                                val id = outcome.getOrNull()
+                                if (id == null) {
+                                    snackbar.showSnackbar(outcome.exceptionOrNull()?.message ?: "Gagal mengirim")
+                                    return@launch
+                                }
+                                previewId = id
                                 val result = snackbar.showSnackbar(app.getString(R.string.gen_queued), actionLabel = app.getString(R.string.nav_history), withDismissAction = true)
                                 if (result == SnackbarResult.ActionPerformed) onOpenHistory()
                             }
@@ -404,32 +404,6 @@ private fun AddSlot(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 }
 
 @Composable
-private fun FrameSlot(label: String, uri: Uri?, onPick: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(label, color = bd.fgMuted, style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.height(6.dp))
-        if (uri == null) {
-            AddSlot(Icons.Filled.AddPhotoAlternate, stringResource(R.string.gen_pick), Modifier.fillMaxWidth().height(120.dp), onPick)
-        } else {
-            Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(10.dp))) {
-                AsyncImage(uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SmallButton(stringResource(R.string.gen_change), onPick)
-                    SmallButton(stringResource(R.string.gen_start_image_remove), onClear)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SmallButton(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bd.page.copy(alpha = 0.7f)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
-    ) { Text(text, color = bd.fg, style = MaterialTheme.typography.labelSmall) }
-}
-
-@Composable
 private fun PreviewPanel(app: BdApp, id: String, onOpenHistory: () -> Unit) {
     val job by app.jobs.flow(id).collectAsStateWithLifecycle(initialValue = null)
     val current = job ?: return
@@ -479,6 +453,21 @@ private fun previewLoading(job: JobEntity): String = when (JobStatus.of(job.stat
     JobStatus.PENDING -> stringResource(R.string.gen_preview_queued)
     JobStatus.DOWNLOADING -> stringResource(R.string.gen_preview_download)
     else -> stringResource(R.string.gen_preview_working)
+}
+
+/** Sample references that ship inside the app; copied to the cache and handed out as content URIs. */
+object BuiltinRefs {
+    val ids = listOf(R.drawable.ref_1, R.drawable.ref_2, R.drawable.ref_3, R.drawable.ref_4, R.drawable.ref_5)
+    private val cache = java.util.concurrent.ConcurrentHashMap<Int, Uri>()
+
+    fun uri(context: android.content.Context, res: Int): Uri? = cache[res] ?: runCatching {
+        val dir = java.io.File(context.cacheDir, "tmp").apply { mkdirs() }
+        val file = java.io.File(dir, "ref_$res.jpg")
+        if (!file.exists()) {
+            context.resources.openRawResource(res).use { input -> file.outputStream().use { input.copyTo(it) } }
+        }
+        androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file).also { cache[res] = it }
+    }.getOrNull()
 }
 
 private fun ratioLabel(ratio: String): String {

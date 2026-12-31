@@ -224,4 +224,7 @@
     <string name="gen_change">Ganti</string>
     <string name="gen_estimate_note">Perkiraan dari harga katalog provider; biaya akhir mengikuti tagihan provider.</string>
     <string name="gen_start_image_remove">Hapus</string>
+    <string name="gen_mode_v2v">Video referensi ke Video</string>
+    <string name="gen_builtin">Referensi bawaan</string>
+    <string name="gen_builtin_hint">Tersimpan di aplikasi. Ketuk untuk pakai, ketuk lagi untuk lepas.</string>
 </resources>

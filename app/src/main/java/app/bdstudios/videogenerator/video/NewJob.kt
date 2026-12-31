@@ -63,6 +63,9 @@ class JobLauncher(
         val refs = form.referenceImages.take(30).mapIndexedNotNull { index, uri ->
             Images.bytes(context, uri)?.let { bytes -> files.input(id, "ref$index").also { it.writeBytes(bytes) }.absolutePath }
         }
+        val picked = listOfNotNull(form.startImage, form.endImage) + form.referenceImages
+        val read = listOfNotNull(start, end).size + refs.size
+        if (picked.size > read) throw IllegalStateException("${picked.size - read} gambar referensi tidak terbaca. Pilih ulang (JPG/PNG).")
         val params = JobParams(
             prompt = form.prompt.trim(),
             negative = form.negative?.trim()?.takeIf { it.isNotEmpty() },

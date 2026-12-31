@@ -223,4 +223,7 @@
     <string name="gen_change">Change</string>
     <string name="gen_estimate_note">Estimate from the provider\'s catalogue price; the final cost follows the provider\'s bill.</string>
     <string name="gen_start_image_remove">Remove</string>
+    <string name="gen_mode_v2v">Video to video</string>
+    <string name="gen_builtin">Built-in references</string>
+    <string name="gen_builtin_hint">Stored inside the app. Tap to use, tap again to remove.</string>
 </resources>
