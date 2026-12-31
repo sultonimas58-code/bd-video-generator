@@ -201,16 +201,26 @@ class OpenPixVideoAdapter(private val http: Http) : VideoAdapter {
     private val uploaded = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val plain = http.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
+    /** How images are mapped for one model. */
+    private enum class Mode { REFERENCES, FIRST, FIRST_LAST }
+
     override suspend fun create(provider: Provider, key: SecretKey, request: VideoRequest): TaskState {
-        // Every image is a reference; only when the server refuses references does the first one go as first_frame.
-        val firstAsFrame = request.startImage != null || firstFrameFallback(provider, key, request) || request in forcedFirstFrame
+        val mode = if (request in forcedFirstFrame) Mode.FIRST else frameMode(provider, key, request)
         val media = JSONArray()
         suspend fun add(role: String, bytes: ByteArray, fallback: String) {
             media.put(JSONObject().put("role", role).put("url", upload(provider, key, bytes, sniff(bytes, fallback))))
         }
         request.startImage?.let { add("first_frame", it, "image/jpeg") }
-        val rest = request.referenceImages.take(10)
-        rest.forEachIndexed { index, bytes -> add(if (firstAsFrame && index == 0) "first_frame" else "reference_image", bytes, "image/jpeg") }
+        val images = request.referenceImages.take(10)
+        when (mode) {
+            // The model only takes an opening (and maybe a closing) frame: extra references are dropped, not sent as reference_image.
+            Mode.FIRST, Mode.FIRST_LAST -> {
+                if (request.startImage == null) images.firstOrNull()?.let { add("first_frame", it, "image/jpeg") }
+                if (mode == Mode.FIRST_LAST && request.endImage == null) images.getOrNull(1)?.let { add("last_frame", it, "image/jpeg") }
+            }
+            Mode.REFERENCES -> images.forEach { add("reference_image", it, "image/jpeg") }
+        }
+        request.endImage?.let { if (mode != Mode.FIRST) add("last_frame", it, "image/jpeg") }
         request.referenceVideos.take(3).forEach { add("reference_video", it, "video/mp4") }
         val body = JSONObject().put("model", request.model).put("prompt", request.prompt)
         request.durationSec?.let { body.put("duration", it) }
@@ -222,29 +232,36 @@ class OpenPixVideoAdapter(private val http: Http) : VideoAdapter {
         val receipt = try {
             http.json(provider, key, "POST", "/videos/requests/$requestId", body)
         } catch (error: ApiException) {
-            val text = error.error.message
-            if (media.length() > 0 && (error.error.http == 400 || error.error.http == 422 || error.error.kind == ApiError.Kind.INVALID) &&
-                ("reference_image" in text || "media" in text || "first_frame" in text)) {
-                // Retry once with the first image as the opening frame, which several models require.
+            if (mode == Mode.REFERENCES && refusedReferences(error.error.message) && images.isNotEmpty()) {
                 forcedFirstFrame.add(request)
                 return create(provider, key, request)
             }
             throw error
         }
-        return receiptState(requestId, receipt)
+        val state = receiptState(requestId, receipt)
+        if (mode == Mode.REFERENCES && state.status == JobStatus.FAILED && images.isNotEmpty() && refusedReferences(state.error.orEmpty())) {
+            forcedFirstFrame.add(request)
+            return create(provider, key, request)
+        }
+        return state
     }
 
-    /** Models whose table says first_frame is required (or that have no reference_image) get the first image as the opening frame. */
-    private suspend fun firstFrameFallback(provider: Provider, key: SecretKey, request: VideoRequest): Boolean {
-        request.startImage?.let { return true }
-        if (request.referenceImages.isEmpty()) return false
-        val table = runCatching { http.json(provider, key, "GET", "/videos/models") }.getOrNull() ?: return false
-        val list = table.optJSONArray("data") ?: return false
-        val entry = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.firstOrNull { it.optString("id") == request.model } ?: return false
-        val media = entry.optJSONObject("media") ?: return false
+    private fun refusedReferences(text: String): Boolean =
+        ("reference_image" in text || "参考图" in text || "first_frame" in text || "首帧" in text) &&
+            (text.contains("instead", true) || text.contains("unsupported", true) || text.contains("不支持", true) || "first_frame" in text || "首帧" in text)
+
+    /** Reads the model's capability table: does it take references, an opening frame only, or opening and closing frames. */
+    private suspend fun frameMode(provider: Provider, key: SecretKey, request: VideoRequest): Mode {
+        if (request.startImage != null) return Mode.REFERENCES
+        if (request.referenceImages.isEmpty()) return Mode.REFERENCES
+        val table = runCatching { http.json(provider, key, "GET", "/videos/models") }.getOrNull() ?: return Mode.REFERENCES
+        val list = table.optJSONArray("data") ?: return Mode.REFERENCES
+        val entry = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.firstOrNull { it.optString("id") == request.model } ?: return Mode.REFERENCES
+        val media = entry.optJSONObject("media") ?: return Mode.REFERENCES
         val needsFrame = entry.optJSONArray("needs")?.let { a -> (0 until a.length()).any { a.optString(it) == "first_frame" } } == true
-        val refsOff = !media.optBoolean("reference_image") && media.optJSONObject("reference_image") == null
-        return needsFrame || refsOff
+        val refsOn = media.optBoolean("reference_image") || media.optJSONObject("reference_image") != null
+        if (refsOn && !needsFrame) return Mode.REFERENCES
+        return if (media.optBoolean("last_frame")) Mode.FIRST_LAST else Mode.FIRST
     }
 
     private val forcedFirstFrame: MutableSet<VideoRequest> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
