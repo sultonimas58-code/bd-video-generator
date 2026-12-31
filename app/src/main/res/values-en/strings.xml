@@ -247,4 +247,7 @@
     <string name="hist_prompt">Prompt</string>
     <string name="hist_refs">References</string>
     <string name="hist_regen">Regenerate</string>
+    <string name="job_waiting">waiting</string>
+    <string name="job_cancel">Cancel video</string>
+    <string name="job_cancel_confirm">Stop this video? Credits already used are not refunded.</string>
 </resources>

@@ -91,8 +91,13 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
-    if (openHistory && current == "home") {
-        androidx.compose.runtime.LaunchedEffect(Unit) { nav.navigate("history") { launchSingleTop = true } }
+    // A notification tap opens history once; the flag is cleared so Home always stays reachable.
+    var pendingHistory by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(openHistory) }
+    if (pendingHistory && current == "home") {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            pendingHistory = false
+            nav.navigate("history") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
+        }
     }
     Scaffold(
         containerColor = bd.page,
@@ -105,9 +110,8 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                             onClick = {
                                 if (current != tab.route) {
                                     nav.navigate(tab.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                        popUpTo(nav.graph.findStartDestination().id) { inclusive = false }
                                         launchSingleTop = true
-                                        restoreState = true
                                     }
                                 }
                             },
@@ -131,11 +135,11 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                 composable("home") {
                     HomeScreen(
                         app = app,
-                        onGenerate = { nav.navigate("generate") { launchSingleTop = true } },
-                        onConnect = { nav.navigate("api") { launchSingleTop = true } },
-                        onSettings = { nav.navigate("settings") },
-                        onHistory = { nav.navigate("history") { launchSingleTop = true } },
-                        onRefs = { nav.navigate("refs") { launchSingleTop = true } },
+                        onGenerate = { nav.navigate("generate") { popUpTo("home"); launchSingleTop = true } },
+                        onConnect = { nav.navigate("api") { popUpTo("home"); launchSingleTop = true } },
+                        onSettings = { nav.navigate("settings") { popUpTo("home") } },
+                        onHistory = { nav.navigate("history") { popUpTo("home"); launchSingleTop = true } },
+                        onRefs = { nav.navigate("refs") { popUpTo("home"); launchSingleTop = true } },
                     )
                 }
                 composable(
@@ -146,40 +150,40 @@ fun BdNavHost(app: BdApp, openHistory: Boolean) {
                         app = app,
                         initialModel = entry.arguments?.getString("model").orEmpty(),
                         initialProvider = entry.arguments?.getString("provider").orEmpty(),
-                        onOpenApi = { nav.navigate("api") { launchSingleTop = true } },
-                        onOpenHistory = { nav.navigate("history") { launchSingleTop = true } },
+                        onOpenApi = { nav.navigate("api") { popUpTo("home"); launchSingleTop = true } },
+                        onOpenHistory = { nav.navigate("history") { popUpTo("home"); launchSingleTop = true } },
                         initialNonce = entry.arguments?.getString("r").orEmpty(),
-                        onOpenPrompt = { text -> Drafts.prompt = text; nav.navigate("prompt") { launchSingleTop = true } },
-                        onOpenHistoryRefs = { nav.navigate("refs") { launchSingleTop = true } },
+                        onOpenPrompt = { text -> Drafts.prompt = text; nav.navigate("prompt") { popUpTo("home"); launchSingleTop = true } },
+                        onOpenHistoryRefs = { nav.navigate("refs") { popUpTo("home"); launchSingleTop = true } },
                     )
                 }
                 composable("explorer") {
                     ExplorerScreen(
                         app = app,
                         onUseForVideo = { providerId, modelId ->
-                            nav.navigate("generate?model=${java.net.URLEncoder.encode(modelId, "UTF-8")}&provider=$providerId") { launchSingleTop = true }
+                            nav.navigate("generate?model=${java.net.URLEncoder.encode(modelId, "UTF-8")}&provider=$providerId") { popUpTo("home"); launchSingleTop = true }
                         },
                     )
                 }
                 composable("api") { ApiManagerScreen(app) }
                 composable("refs") {
-                    RefsScreen(app, onBack = { nav.popBackStack() }, onUse = { nav.navigate("generate?r=${System.nanoTime()}") { launchSingleTop = true } })
+                    RefsScreen(app, onBack = { if (!nav.popBackStack()) nav.navigate("home") { popUpTo("home"); launchSingleTop = true } }, onUse = { nav.navigate("generate?r=${System.nanoTime()}") { popUpTo("home"); launchSingleTop = true } })
                 }
                 composable("prompt") {
-                    PromptScreen(Drafts.prompt.orEmpty(), onBack = { nav.popBackStack() })
+                    PromptScreen(Drafts.prompt.orEmpty(), onBack = { if (!nav.popBackStack()) nav.navigate("home") { popUpTo("home"); launchSingleTop = true } })
                 }
                 composable("history") {
                     HistoryScreen(
                         app,
-                        onOpenApi = { nav.navigate("api") { launchSingleTop = true } },
+                        onOpenApi = { nav.navigate("api") { popUpTo("home"); launchSingleTop = true } },
                         onRegenerate = { regen ->
                             Drafts.regen = regen
                             val m = java.net.URLEncoder.encode(regen.modelId, "UTF-8")
-                            nav.navigate("generate?model=$m&provider=${regen.providerId}&r=${System.nanoTime()}") { launchSingleTop = true }
+                            nav.navigate("generate?model=$m&provider=${regen.providerId}&r=${System.nanoTime()}") { popUpTo("home"); launchSingleTop = true }
                         },
                     )
                 }
-                composable("settings") { SettingsScreen(app, onBack = { nav.popBackStack() }, onOpenApi = { nav.navigate("api") { launchSingleTop = true } }) }
+                composable("settings") { SettingsScreen(app, onBack = { if (!nav.popBackStack()) nav.navigate("home") { popUpTo("home"); launchSingleTop = true } }, onOpenApi = { nav.navigate("api") { popUpTo("home"); launchSingleTop = true } }) }
             }
         }
     }

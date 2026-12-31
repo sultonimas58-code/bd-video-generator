@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -74,6 +75,8 @@ import app.bdstudios.videogenerator.ui.BdHeader
 import app.bdstudios.videogenerator.ui.BdTextButton
 import app.bdstudios.videogenerator.ui.CatalogActions
 import app.bdstudios.videogenerator.ui.Drafts
+import app.bdstudios.videogenerator.ui.ElapsedText
+import app.bdstudios.videogenerator.ui.ConfirmDialog
 import app.bdstudios.videogenerator.ui.DropdownField
 import app.bdstudios.videogenerator.ui.Option
 import app.bdstudios.videogenerator.ui.Pill
@@ -93,21 +96,27 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_REFS = 10
 private const val MAX_REF_VIDEOS = 3
-private val DURATIONS = listOf(10, 15, 20, 30)
+/** Durations up to 45 s; a model's own list wins when it is short. */
+private const val MAX_DURATION = 45
+private val DURATIONS = listOf(5, 10, 15, 20, 25, 30, 35, 40, 45)
 private val RESOLUTIONS = listOf("480p", "720p", "1080p")
 private val DEFAULT_RATIOS = listOf("9:16", "16:9", "1:1", "3:4", "4:3", "21:9")
 
 /** The model's own ratios first, then the common ones it did not list. */
 private fun ratiosFor(info: ModelInfo): List<String> = (info.ratios + DEFAULT_RATIOS).map { it.trim() }.filter { ':' in it }.distinct()
 
-/** The 10/15/20/30 choices this model accepts; all four when it says nothing. */
-private fun durationsFor(info: ModelInfo): List<Int> = when {
-    info.durations.isNotEmpty() -> info.durations.filter { it in DURATIONS }.ifEmpty { DURATIONS }
-    info.durationMax != null -> {
-        val min = info.durationMin ?: 1
-        DURATIONS.filter { it in min..info.durationMax }.ifEmpty { DURATIONS }
+private fun durationsFor(info: ModelInfo): List<Int> {
+    if (info.durations.isNotEmpty()) {
+        val allowed = info.durations.filter { it in 1..MAX_DURATION }.distinct().sorted()
+        if (allowed.isEmpty()) return DURATIONS
+        return if (allowed.size <= 8) allowed else DURATIONS.filter { it in allowed }.ifEmpty { allowed }
     }
-    else -> DURATIONS
+    if (info.durationMax != null) {
+        val min = info.durationMin ?: 1
+        val max = minOf(MAX_DURATION, info.durationMax)
+        return DURATIONS.filter { it in min..max }.ifEmpty { listOf(max) }
+    }
+    return DURATIONS
 }
 
 private fun resolutionsFor(info: ModelInfo): List<String> {
@@ -489,10 +498,38 @@ private fun PreviewPanel(app: BdApp, id: String, onOpenHistory: () -> Unit) {
                 }
             }
         }
-        current.progress?.let {
+        val live = JobStatus.of(current.status)
+        val scope = rememberCoroutineScope()
+        var confirmCancel by remember { mutableStateOf(false) }
+        if (!live.terminal) {
             Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ElapsedText(current.createdAt, color = bd.accent)
+                Text(current.progress?.let { "$it%" } ?: stringResource(R.string.job_waiting), color = bd.fgMuted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        current.progress?.let {
+            Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(progress = { it / 100f }, modifier = Modifier.fillMaxWidth(), color = bd.accent, trackColor = bd.line)
         }
+        if (!live.terminal) {
+            BdTextButton(text = stringResource(R.string.job_cancel), color = bd.danger, icon = Icons.Filled.Cancel) { confirmCancel = true }
+        }
+        if (confirmCancel) ConfirmDialog(
+            title = stringResource(R.string.job_cancel),
+            text = stringResource(R.string.job_cancel_confirm),
+            confirm = stringResource(R.string.job_cancel),
+            danger = true,
+            onDismiss = { confirmCancel = false },
+            onConfirm = {
+                confirmCancel = false
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        app.database.jobs().put(current.copy(status = JobStatus.CANCELLED.name, cancelRequested = true, finishedAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()))
+                    }
+                }
+            },
+        )
         Spacer(Modifier.height(8.dp))
         Text(current.prompt, color = bd.fg, style = MaterialTheme.typography.bodySmall, maxLines = 3)
         Spacer(Modifier.height(4.dp))

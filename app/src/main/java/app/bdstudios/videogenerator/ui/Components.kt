@@ -364,3 +364,16 @@ fun bytesText(bytes: Long): String = when {
 
 fun durationText(seconds: Int?): String? = seconds?.let { String.format(Locale.US, "%d:%02d", it / 60, it % 60) }
 
+
+/** A live "02:15" since [since], ticking every second while on screen. */
+@Composable
+fun ElapsedText(since: Long, modifier: Modifier = Modifier, color: Color = bd.fgMuted) {
+    val now by androidx.compose.runtime.produceState(initialValue = System.currentTimeMillis(), since) {
+        while (true) {
+            value = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    val seconds = ((now - since).coerceAtLeast(0)) / 1000
+    Text(String.format(java.util.Locale.US, "%02d:%02d", seconds / 60, seconds % 60), modifier = modifier, color = color, style = MaterialTheme.typography.labelSmall)
+}

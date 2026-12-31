@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import app.bdstudios.videogenerator.video.JobParams
 import app.bdstudios.videogenerator.ui.ConfirmDialog
 import app.bdstudios.videogenerator.ui.EmptyState
 import app.bdstudios.videogenerator.ui.JobLines
+import app.bdstudios.videogenerator.ui.ElapsedText
 import app.bdstudios.videogenerator.ui.PlayGlyph
 import app.bdstudios.videogenerator.ui.durationText
 import app.bdstudios.videogenerator.ui.player.PlayerActivity
@@ -112,6 +114,20 @@ fun HistoryScreen(app: BdApp, onOpenApi: () -> Unit, onRegenerate: (Drafts.Regen
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             JobLines(job)
                             durationText(job.durationSec)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = bd.fgDim) }
+                            val live = JobStatus.of(job.status)
+                            if (!live.terminal) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ElapsedText(job.createdAt, color = bd.accent)
+                                    val percent = job.progress
+                                    Text(if (percent != null) "$percent%" else stringResource(R.string.job_waiting), color = bd.fgMuted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { (job.progress ?: 0) / 100f },
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    color = bd.accent,
+                                    trackColor = bd.line,
+                                )
+                            }
                         }
                     }
                     val shown = job.id in expanded

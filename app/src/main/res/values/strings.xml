@@ -248,4 +248,7 @@
     <string name="hist_prompt">Prompt</string>
     <string name="hist_refs">Referensi</string>
     <string name="hist_regen">Generate ulang</string>
+    <string name="job_waiting">menunggu</string>
+    <string name="job_cancel">Batalkan video</string>
+    <string name="job_cancel_confirm">Hentikan proses video ini? Biaya yang sudah terpakai tidak kembali.</string>
 </resources>
