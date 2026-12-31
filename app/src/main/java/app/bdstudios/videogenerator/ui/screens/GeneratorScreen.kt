@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -245,13 +248,24 @@ fun GeneratorScreen(app: BdApp, initialModel: String, initialProvider: String, o
                             Text("${prompt.length} ${stringResource(R.string.gen_chars)}", color = bd.fgDim, style = MaterialTheme.typography.labelSmall)
                         }
                         Spacer(Modifier.height(6.dp))
-                        if (prompt.isBlank()) {
-                            BdField(prompt, { prompt = it }, stringResource(R.string.gen_prompt_short), placeholder = stringResource(R.string.gen_prompt_hint), singleLine = false, minLines = 2)
-                        } else {
-                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bd.field).clickable { onOpenPrompt(prompt) }.padding(12.dp)) {
-                                Text(prompt, color = bd.fg, style = MaterialTheme.typography.bodySmall, maxLines = if (showAllPrompt) Int.MAX_VALUE else 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            }
-                        }
+                        // Always an editable field (pasted text shows at once), capped at about six lines; long text opens in the editor.
+                        OutlinedTextField(
+                            value = prompt,
+                            onValueChange = { prompt = it },
+                            placeholder = { Text(stringResource(R.string.gen_prompt_hint), color = bd.fgDim) },
+                            shape = RoundedCornerShape(12.dp),
+                            textStyle = MaterialTheme.typography.bodySmall,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = bd.field,
+                                unfocusedContainerColor = bd.field,
+                                focusedBorderColor = bd.accent,
+                                unfocusedBorderColor = bd.lineStrong,
+                                cursorColor = bd.accent,
+                                focusedTextColor = bd.fg,
+                                unfocusedTextColor = bd.fg,
+                            ),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp, max = if (showAllPrompt) 360.dp else 132.dp),
+                        )
                         Row {
                             if (prompt.isNotBlank()) BdTextButton(text = stringResource(R.string.gen_prompt_more), onClick = { onOpenPrompt(prompt) })
                             if (prompt.length > 120 || prompt.count { it == '\n' } > 3) BdTextButton(text = stringResource(if (showAllPrompt) R.string.gen_prompt_less else R.string.gen_prompt_show), onClick = { showAllPrompt = !showAllPrompt })
